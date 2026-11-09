@@ -1,0 +1,404 @@
+# backend-api
+
+API REST de la Plataforma Cadeate, construida con **Django** (con Django REST Framework) y **MySQL**. Es la única vía de acceso a la base de datos central: aplica las reglas de negocio, valida los datos y controla los permisos por rol.
+
+
+## Contenido
+
+1. [Alcance de este componente](#1-alcance-de-este-componente)
+2. [Decisiones de diseño](#2-decisiones-de-diseño)
+3. [Estructura del módulo](#3-estructura-del-módulo)
+4. [Prerrequisitos](#4-prerrequisitos)
+5. [Guía paso a paso del entorno local](#5-guía-paso-a-paso-del-entorno-local)
+6. [Variables de entorno](#6-variables-de-entorno)
+7. [Pruebas](#7-pruebas)
+8. [Integración continua, Docker y publicación](#8-integración-continua-docker-y-publicación)
+
+---
+
+## 1. Alcance de este componente
+
+| Responsabilidad | Referencia |
+|-----------------|------------|
+| Registro e identificación de usuarios (teléfono + código de comuna) | RN-01 a RN-04 |
+| Control de acceso por rol (Ciudadano, Comité, Administrador) | RN-05, RN-06 |
+| Recepción y consulta de incidentes, con sincronización idempotente | CU-02, RN-22 |
+| Validación y priorización de incidentes por el Comité | CU-03, RN-15, RN-16 |
+| Gestión de contenido preventivo por el Administrador | CU-04, RN-23 a RN-25 |
+| Gestión de categorías de incidentes | RN-09 |
+| Almacenamiento de fotografías y persistencia en MySQL | 5.6.7, 5.6.9 |
+
+---
+
+## 2. Decisiones de diseño
+
+### 2.1 Capas
+
+```text
+App móvil → HTTPS → API REST (vistas/serializers) → Servicios (reglas de negocio) → Modelos/ORM → MySQL
+```
+
+- **Vistas y serializers (DRF):** reciben la petición, validan el formato, delegan y responden. Sin reglas de negocio.
+- **Servicios (`services.py` de cada app):** aplican las reglas de negocio (RN) y las transiciones de estado.
+- **Modelos (ORM de Django):** único punto de acceso a MySQL.
+
+La app **nunca** accede directamente a la base de datos (5.6.5, 5.6.9).
+
+### 2.2 El servidor no confía en el cliente
+
+Todo dato recibido se valida antes de procesarse o guardarse (5.6.5). En Django esto se apoya en los *serializers* de DRF y en los validadores de los modelos:
+
+- formato del teléfono y longitud del nombre;
+- existencia y validez del código de comuna;
+- existencia de la categoría;
+- gravedad dentro de `Bajo`, `Medio`, `Alto`;
+- formato válido del UUID;
+- longitud máxima de descripciones;
+- coordenadas dentro de rangos válidos;
+- formato y tamaño permitidos de las fotos;
+- existencia de los usuarios e incidentes involucrados.
+
+El ORM de Django parametriza las consultas, por lo que los datos del usuario no se interpretan como instrucciones SQL. **No se arman consultas con concatenación de texto**; si alguna vez hace falta SQL crudo, se usan parámetros.
+
+### 2.3 Usuarios, identificación y roles
+
+- Se define un **modelo de usuario personalizado** (`AUTH_USER_MODEL`) desde la primera migración, con `telefono` como identificador único y `rol` como clave foránea. Cambiarlo después de migrar es muy costoso, por eso se decide al inicio.
+- El acceso es por **teléfono + código de comuna**, sin contraseña personal. El **código de comuna no es una contraseña**: solo valida pertenencia a la comunidad (5.6.1).
+- Cada usuario tiene **un único rol** (RN-05).
+- La **sesión persistente** se resuelve con la autenticación de DRF; el mecanismo exacto (token u otro) está en [pendientes](#8-pendientes-de-definir).
+
+### 2.4 Autorización por rol en el backend
+
+La interfaz móvil oculta funciones según el rol, pero **la verificación real ocurre aquí** (5.6.2), con clases de permiso de DRF (por ejemplo `EsComite`, `EsAdministrador`). Ejemplo: una petición para validar un incidente hecha por un usuario sin rol Comité se rechaza.
+
+| Operación | Rol permitido |
+|-----------|---------------|
+| Registrar incidente, ver reportes accesibles, consultar contenido preventivo | Ciudadano, Comité, Administrador |
+| Validar, rechazar, priorizar y cambiar el estado de incidentes | **Comité** (RN-15) |
+| Crear, modificar o eliminar contenido preventivo | **Administrador** (RN-23) |
+| Gestionar usuarios y categorías | **Administrador** |
+
+Detalle importante: en la validación, el `id_validador` se toma **del usuario autenticado** (`request.user`), no de lo que envíe el cliente.
+
+### 2.5 Sincronización idempotente (CU-02, RN-22)
+
+Cada incidente llega con el **UUID generado en la app**, que es la clave primaria. Antes de insertar:
+
+- Si el UUID **no existe**, se crea el incidente (respuesta `201`).
+- Si el UUID **ya existe** (reintento técnico), **no se crea una segunda copia** y se responde con éxito (`200`) para que la app lo marque como `sincronizado`.
+
+La creación se hace dentro de una transacción (`transaction.atomic`) y captura el `IntegrityError` por clave duplicada, para que dos reintentos simultáneos tampoco generen duplicados.
+
+Hay que distinguir dos casos (5.6.11):
+
+| Caso | Tratamiento |
+|------|-------------|
+| **Duplicado técnico:** el mismo reporte reenviado por fallas de conexión | Se evita automáticamente por UUID. |
+| **Reportes ciudadanos del mismo evento:** distintas personas reportan lo mismo | Pueden coexistir; los gestiona el Comité (RN-14). |
+
+### 2.6 Modelo de datos y MySQL
+
+Tablas: `rol`, `usuario`, `categoria_incidente`, `incidente`, `contenido_preventivo` (diccionario de datos, 4.3), definidas como **modelos de Django** y creadas con **migraciones**.
+
+- **UUID:** `incidente.id_incidente` es un `UUIDField` como clave primaria y **sin autogeneración en el servidor**: lo asigna la app. Con MySQL, Django lo guarda como `CHAR(32)` (sin guiones), no `CHAR(36)` como indica el diccionario de datos. Es equivalente, y la API sigue enviando y recibiendo el formato con guiones. Ver [pendientes](#8-pendientes-de-definir).
+- **Ubicación:** `incidente.ubicacion` es `POINT NOT NULL`. Se propone usar **GeoDjango** (`PointField`, SRID 4326), que exige instalar GDAL y GEOS (ver [prerrequisitos](#4-prerrequisitos)). Un `Point` se construye como **(longitud, latitud)**; hay que cubrir con pruebas que las coordenadas no se inviertan.
+- Los valores permitidos de gravedad se restringen con `choices` y validación del serializer.
+- Las relaciones y restricciones del modelo (claves foráneas, `unique`, `null`) preservan la consistencia (5.6.9).
+- Todos los cambios de esquema se hacen **solo con migraciones** versionadas en el repositorio. No se modifica la base manualmente.
+
+### 2.7 Fotografías
+
+- En la base de datos se guarda **solo la referencia** (`foto_ruta`, mediante `ImageField`), no el archivo (5.6.7). Los archivos van a `MEDIA_ROOT`, fuera del código.
+- Antes de aceptar una foto se valida: formato permitido (Pillow verifica que sea una imagen válida), tamaño máximo y que esté asociada a un incidente válido.
+- Se reciben únicamente por HTTPS, como `multipart/form-data`.
+- Django **no debe servir las fotos en producción**: eso lo hace el servidor web. Cómo se controla su acceso está en [pendientes](#8-pendientes-de-definir).
+
+### 2.8 Privacidad en las respuestas
+
+Cuando otros usuarios consultan incidentes (RF-05), los serializers de lectura **no incluyen datos personales del reportante** si no son necesarios para gestionar el evento (5.6.12).
+
+### 2.9 Manejo de errores
+
+- Un manejador de excepciones de DRF centraliza las respuestas y devuelve un mensaje comprensible con un código de error estable.
+- **Nunca** se devuelven al cliente consultas SQL, direcciones internas, nombres de clases, trazas ni credenciales (5.6.13). El detalle técnico va solo a los logs del servidor.
+- En producción `DEBUG` debe estar en `False`: con `DEBUG=True` Django muestra páginas con información interna.
+
+### 2.10 Comunicación segura y configuración
+
+- En producción la API se publica **solo por HTTPS** (5.6.4), con el TLS terminado en el servidor web o proxy y la redirección a HTTPS activa en Django.
+- Las credenciales de base de datos, la `SECRET_KEY` y las claves externas **no están en el código ni en el repositorio** (5.6.10). Se leen desde **variables de entorno**. El repositorio solo incluye `.env.example` con valores ficticios.
+- `ALLOWED_HOSTS` se configura por entorno.
+
+### 2.11 Propuesta de endpoints
+
+> **Borrador:** el diseño detallado de la API sigue pendiente en la ficha. Esta tabla es una propuesta para discutir y validar entre el equipo. Las rutas terminan en `/`, que es la convención por defecto de DRF.
+
+| Método | Ruta | Descripción | Acceso |
+|--------|------|-------------|--------|
+| `POST` | `/api/auth/registro/` | Registro con nombre, teléfono y código de comuna. | Público |
+| `POST` | `/api/auth/login/` | Identificación con teléfono y código de comuna. | Público |
+| `GET` | `/api/categorias/` | Lista de categorías de incidente. | Autenticado |
+| `POST` | `/api/incidentes/` | Crea un incidente (idempotente por UUID; datos y foto en `multipart`). | Autenticado |
+| `GET` | `/api/incidentes/` | Lista incidentes según rol y filtros (por ejemplo, estado). | Autenticado |
+| `GET` | `/api/incidentes/{uuid}/` | Detalle de un incidente. | Autenticado |
+| `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza o prioriza; actualiza estado y gravedad. | Comité |
+| `GET` | `/api/contenido-preventivo/` | Consulta de contenido preventivo. | Autenticado |
+| `POST` / `PUT` / `DELETE` | `/api/contenido-preventivo/[{id}/]` | Gestión de contenido. | Administrador |
+
+---
+
+## 3. Estructura del módulo
+
+Estructura propuesta (los nombres son provisionales):
+
+```text
+backend-api/
+├── manage.py
+├── requirements.txt
+├── .env.example                      # Variables de ejemplo, sin valores reales
+├── config/                           # Proyecto Django
+│   ├── settings.py                   # Lee la configuración desde variables de entorno
+│   ├── urls.py
+│   └── wsgi.py
+├── apps/
+│   ├── usuarios/                     # Usuario personalizado, roles, registro e identificación
+│   │   ├── models.py
+│   │   ├── serializers.py
+│   │   ├── views.py
+│   │   ├── permissions.py            # EsComite, EsAdministrador, ...
+│   │   ├── services.py
+│   │   ├── urls.py
+│   │   └── tests/
+│   ├── incidentes/                   # Incidentes, categorías, sincronización, validación
+│   │   └── (models, serializers, views, services, urls, tests)
+│   └── contenido/                    # Contenido preventivo
+│       └── (models, serializers, views, services, urls, tests)
+├── media/                            # Fotografías subidas (NO se versiona)
+└── README.md
+```
+
+---
+
+## 4. Prerrequisitos
+
+| Herramienta | Detalle |
+|-------------|---------|
+| **Git** | Para clonar y colaborar. |
+| **Python y `pip`** | **Python 3.13**, la misma versión que usan el CI y la imagen Docker (ver [sección 8](#8-integración-continua-docker-y-publicación)). Python 3.13 requiere Django 5.1.3 o superior y una versión reciente de `mysqlclient`. Si el equipo fija otra versión, se cambia a la vez aquí, en `backend-ci.yml` y en el `Dockerfile`. Se trabaja siempre dentro de un entorno virtual (`venv`). |
+| **MySQL** | Servidor con soporte de datos espaciales (se recomienda la serie 8.x; el CI usa 8.0). |
+| **Driver de MySQL para Python** | `mysqlclient` (requiere las cabeceras de desarrollo de MySQL y un compilador) o `PyMySQL` como alternativa de instalación más simple. Por definir. |
+| **GDAL y GEOS** | Librerías de sistema que GeoDjango necesita para el campo `PointField`. Ver instalación en el paso 3 de la guía. |
+| **Cliente HTTP** (opcional) | Postman, Insomnia o `curl` para probar los endpoints. |
+| **Ruff** | Linter que ejecuta el CI. Se instala con `pip install ruff`. |
+| **Docker** (opcional) | Para construir y probar la imagen del backend en local (ver [8.2](#82-imagen-docker)). |
+
+---
+
+## 5. Guía paso a paso del entorno local
+
+1. **Clona el repositorio**
+
+   ```bash
+   git clone <URL-del-repositorio>
+   cd plataforma-cadeate/backend-api
+   git checkout main
+   ```
+
+2. **Crea y activa un entorno virtual**
+
+   ```bash
+   python -m venv .venv
+   source .venv/bin/activate        # Linux/macOS
+   .venv\Scripts\activate           # Windows (PowerShell/CMD)
+   ```
+
+3. **Instala las librerías de sistema para GeoDjango** (GDAL y GEOS):
+
+   ```bash
+   # Ubuntu/Debian
+   sudo apt install gdal-bin libgdal-dev libgeos-dev
+   # macOS (Homebrew)
+   brew install gdal geos
+   ```
+
+   En Windows la instalación es menos directa (por ejemplo, con OSGeo4W o Conda); si GeoDjango no encuentra GDAL, hay que indicar la ruta de la librería en la configuración. Esta fricción está registrada en [pendientes](#8-pendientes-de-definir).
+
+4. **Instala las dependencias de Python**
+
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+5. **Instala y arranca MySQL.** Comprueba que el servicio esté activo en el puerto `3306`.
+
+6. **Crea la base de datos y un usuario dedicado** (no uses `root` desde la aplicación):
+
+   ```sql
+   CREATE DATABASE cadeate CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'cadeate_app'@'localhost' IDENTIFIED BY '<contraseña-local>';
+   GRANT ALL PRIVILEGES ON cadeate.* TO 'cadeate_app'@'localhost';
+   FLUSH PRIVILEGES;
+   ```
+
+   Django ejecuta las pruebas en una base temporal (`test_cadeate`), por lo que el usuario necesita permiso para crearla (si no, concede privilegios sobre `test_cadeate.*` también).
+
+7. **Configura las variables de entorno.** Copia el archivo de ejemplo y completa tus valores locales:
+
+   ```bash
+   cp .env.example .env
+   ```
+
+   Asegúrate de que `.env` esté en `.gitignore`. **Nunca subas credenciales reales.** Consulta la [tabla de variables](#6-variables-de-entorno).
+
+8. **Aplica las migraciones** para crear las tablas:
+
+   ```bash
+   python manage.py migrate
+   ```
+
+9. **Carga los datos iniciales.** Deben incluir los tres roles (`Ciudadano`, `Comité`, `Administrador`) y las categorías de incidente (por ejemplo, Inundación, Deslizamiento, Colapso de vía). Se propone hacerlo con una *migración de datos* o *fixtures* versionadas:
+
+   ```bash
+   python manage.py loaddata roles categorias
+   ```
+
+10. **Crea el primer usuario Administrador** (ver [pendientes](#8-pendientes-de-definir)). Se propone un comando de gestión del proyecto que cree un usuario con rol Administrador:
+
+    ```bash
+    python manage.py crear_administrador
+    ```
+
+11. **Levanta el servidor de desarrollo:**
+
+    ```bash
+    python manage.py runserver            # solo en tu computadora
+    python manage.py runserver 0.0.0.0:8000   # accesible desde un teléfono físico en la misma red
+    ```
+
+    El servidor queda disponible en `http://localhost:8000`. Agrega `10.0.2.2` (emulador) y la IP de tu computadora (teléfono físico) a `DJANGO_ALLOWED_HOSTS`.
+
+12. **Verifica que responde.** Consulta `/api/categorias/` con `curl` o tu cliente HTTP y revisa que no haya errores de conexión a la base de datos.
+
+13. **Conecta la app móvil.** Apunta `API_BASE_URL` de [`mobile-android`](../mobile-android/README.md) a este servidor (`http://10.0.2.2:8000/api/` desde el emulador).
+
+14. **Crea tu rama de trabajo** antes de modificar código:
+
+    ```bash
+    git checkout -b feat/backend/<descripcion-corta>
+    ```
+
+    Consulta la [convención de ramas y commits](../README.md#6-flujo-de-trabajo-github-flow-y-pull-requests).
+
+> **Cuando cambies un modelo:** genera la migración con `python manage.py makemigrations`, revísala y **comitea el archivo de migración** junto con el cambio. Nunca edites una migración que ya esté fusionada en `main`; crea una nueva.
+
+---
+
+## 6. Variables de entorno
+
+Nombres propuestos para `.env.example` (ajústalos si el equipo decide otros):
+
+| Variable | Descripción | Ejemplo (ficticio) |
+|----------|-------------|--------------------|
+| `DJANGO_SECRET_KEY` | Clave secreta de Django. Debe ser distinta en cada entorno. | `cambiar-esto` |
+| `DJANGO_DEBUG` | Modo de depuración. **`False` en producción.** | `True` (solo local) |
+| `DJANGO_ALLOWED_HOSTS` | Hosts permitidos, separados por coma. | `localhost,127.0.0.1,10.0.2.2` |
+| `DB_NAME` | Nombre de la base de datos. | `cadeate` |
+| `DB_USER` | Usuario de la base de datos. | `cadeate_app` |
+| `DB_PASSWORD` | Contraseña del usuario. | `cambiar-esto` |
+| `DB_HOST` | Servidor de MySQL. | `localhost` |
+| `DB_PORT` | Puerto de MySQL. | `3306` |
+| `MEDIA_ROOT` | Carpeta donde se guardan las fotografías. | `./media` |
+| `CODIGO_COMUNA` | Código válido de la comuna para el registro (ver [pendientes](#8-pendientes-de-definir)). | `cambiar-esto` |
+
+Estos mismos nombres se usan en el CI (con valores ficticios) y al ejecutar el contenedor Docker. Si `settings.py` empieza a exigir una variable nueva, agrégala a `.env.example` y también al bloque `env:` de `backend-ci.yml` (ver [8.1](#81-qué-ejecuta)).
+
+---
+
+## 7. Pruebas
+
+```bash
+ruff check .                                         # linter (también corre en el CI)
+python manage.py check                               # configuración de Django (CI)
+python manage.py makemigrations --check --dry-run    # falla si falta una migración (CI)
+python manage.py test
+```
+
+Ejecuta estos cuatro comandos antes de abrir un PR: son los mismos que corre el CI, contra un MySQL 8.0 (ver [sección 8](#8-integración-continua-docker-y-publicación)). El `makemigrations --check` falla cuando cambiaste un modelo y olvidaste comitear su migración.
+
+Casos que toda PR del backend debería cubrir cuando toque estas áreas:
+
+- Un UUID repetido **no crea un segundo incidente** y responde con éxito.
+- Una gravedad fuera de `Bajo`/`Medio`/`Alto` se rechaza.
+- Un usuario sin rol Comité **no puede** validar incidentes; uno sin rol Administrador **no puede** modificar contenido preventivo.
+- El `id_validador` se toma del usuario autenticado y no del cuerpo de la petición.
+- Coordenadas fuera de rango o invertidas, y fotos de formato o tamaño no permitidos, se rechazan.
+- Las respuestas de lectura no exponen datos personales del reportante.
+- Un error interno no expone trazas ni detalles técnicos en la respuesta.
+
+---
+
+## 8. Integración continua, Docker y publicación
+
+El workflow [`backend-ci.yml`](../.github/workflows/backend-ci.yml) se ejecuta en GitHub Actions. La vista general de todos los workflows, las verificaciones obligatorias y las reglas de versionado están en el [README raíz, sección 7](../README.md#7-integración-continua-cicd-y-versionado).
+
+### 8.1 Qué ejecuta
+
+| Job | Cuándo corre | Qué hace |
+|-----|--------------|----------|
+| `Backend: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `backend-api/` y tags `backend-v*` | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test`, contra un MySQL 8.0. |
+| `Backend: Docker build` | Igual que el anterior, si este pasó | Construye la imagen con el `Dockerfile`. En un PR solo la construye (valida que compile); en `main` y en tags la publica en GHCR. |
+| `GitHub Release (Backend)` | Solo tags `backend-vX.Y.Z` | Crea el GitHub Release con notas automáticas, a partir de los PR fusionados desde el tag del backend anterior. |
+
+Detalles del entorno de CI:
+
+- **MySQL:** servicio `mysql:8.0` con la base `cadeate`. Django crea y borra `test_cadeate`, igual que en local. `DB_HOST` es `127.0.0.1` y no `localhost`, porque con `localhost` el cliente MySQL intenta usar un socket de Unix.
+- **Variables de entorno:** los mismos nombres de la [sección 6](#6-variables-de-entorno), con valores ficticios, en el bloque `env:` del job de pruebas. **Si `settings.py` exige una variable nueva, hay que agregarla también a `.env.example` y al `env:` de `backend-ci.yml`**; si no, los tests fallan en el CI aunque pasen en tu equipo.
+- **Librerías de sistema:** el CI instala `gdal-bin`, `libgdal-dev` y `libgeos-dev` (GeoDjango, igual que el paso 3 de la [guía local](#5-guía-paso-a-paso-del-entorno-local)) y `libmysqlclient-dev` (para compilar `mysqlclient`). Si el equipo elige `PyMySQL` o descarta GeoDjango, se quitan del workflow y del `Dockerfile`.
+- **Versión de Python:** debe ser **la misma** en tres lugares: `python-version` de `backend-ci.yml`, `PYTHON_VERSION` del `Dockerfile` y la sección 4 de este README. Si difieren, los tests pueden pasar con una versión mientras producción corre otra.
+
+### 8.2 Imagen Docker
+
+El `Dockerfile` está en `backend-api/` y tiene dos etapas: una que compila las dependencias y otra, más liviana, que solo contiene lo necesario para ejecutar.
+
+- Parte de `python:3.13-slim-bookworm` e instala las librerías de ejecución de MySQL, GDAL y GEOS.
+- El contenedor corre como usuario sin privilegios (`appuser`), no como root.
+- Arranca con `gunicorn config.wsgi:application`. **`gunicorn` debe estar en `requirements.txt`.**
+- `MEDIA_ROOT` es `/app/media`, declarado como volumen. Las fotografías **deben guardarse en un volumen persistente**, porque el sistema de archivos del contenedor se pierde al recrearlo.
+- **No ejecuta migraciones ni `collectstatic` al arrancar.** Las migraciones se corren de forma explícita (ver abajo).
+- El `.dockerignore` deja fuera `.git`, `.env`, entornos virtuales, `media/` y cachés. Los secretos nunca deben quedar dentro de la imagen: se pasan como variables de entorno al ejecutar el contenedor.
+- La imagen no termina TLS: el HTTPS lo resuelve el servidor web o proxy (sección 2.10). En producción `DJANGO_DEBUG=False` y `DJANGO_ALLOWED_HOSTS` con el dominio real.
+
+Para probarla en tu computadora:
+
+```bash
+# Desde la raíz del repositorio
+docker build -t cadeate-backend ./backend-api
+
+# Migraciones (una vez, o cada vez que haya migraciones nuevas)
+docker run --rm --env-file backend-api/.env cadeate-backend python manage.py migrate
+
+# Servidor
+docker run --rm -p 8000:8000 --env-file backend-api/.env -v cadeate_media:/app/media cadeate-backend
+```
+
+Dentro del contenedor, `localhost` es el propio contenedor: en `.env` usa `DB_HOST=host.docker.internal` para llegar al MySQL de tu computadora (en Linux, agrega `--add-host=host.docker.internal:host-gateway` al comando).
+
+### 8.3 Publicación de versiones
+
+Las versiones del backend se publican con un tag `backend-vX.Y.Z` sobre `main` (procedimiento en el [README raíz, sección 7.3](../README.md#73-versionado-y-publicación)). La imagen se publica en `ghcr.io/<propietario>/<repositorio>` (en minúsculas) con estas etiquetas:
+
+| Etiqueta | Cuándo se crea |
+|----------|----------------|
+| `1.2.0` | Al subir el tag `backend-v1.2.0`. |
+| `sha-<corto>` | En cada push a `main` y en cada tag. Identifica el commit exacto. |
+| `latest` | En cada push a `main` y en cada tag. Apunta al último build publicado. |
+
+En un entorno real conviene desplegar una versión fija (`1.2.0`) y no `latest`, para saber siempre qué código corre.
+
+El paquete en GHCR nace **privado**. Si el servidor que lo despliega lo descarga sin autenticarse, hay que hacerlo público desde la configuración del paquete, o autenticar el servidor con un token.
+
+### 8.4 Lo que el CI no cubre todavía
+
+- **Despliegue automático** del backend: hoy el CI solo construye y publica la imagen.
+- **Migraciones en el despliegue:** quien despliega debe ejecutarlas de forma explícita antes de iniciar la nueva versión.
+- **Servir fotografías y archivos estáticos:** lo resuelve el servidor web, no Django ni la imagen (sección 2.7).

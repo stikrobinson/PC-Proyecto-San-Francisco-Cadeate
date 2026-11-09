@@ -1,0 +1,31 @@
+.git
+.github
+.gitignore
+.dockerignore
+Dockerfile
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Secretos y configuración local: NUNCA dentro de la imagen
+.env
+.env.*
+*.pem
+*.key
+
+# Otros
+*.sqlite3
+media/
+staticfiles/
+*.log
+.vscode/
+.idea/
+README.md

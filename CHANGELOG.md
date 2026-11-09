@@ -1,0 +1,55 @@
+# Changelog
+
+Todos los cambios relevantes de la Plataforma Cadeate se documentan en este archivo.
+
+El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
+
+<!--
+GUÍA PARA ACTUALIZAR ESTE ARCHIVO
+
+- Añade las entradas bajo "[Sin publicar]" cuando se fusiona un PR a `main`.
+- Empieza cada entrada con el componente afectado en negrita: **mobile**, **backend**, **docs** o **repo**.
+- Cuando sea posible, referencia el requerimiento, regla o caso de uso (RF-04, RN-22, CU-02) y el PR o issue (#12).
+- Equivalencia entre tipos de Conventional Commits y secciones:
+    feat              -> Añadido
+    refactor, perf    -> Cambiado
+    fix               -> Corregido
+    (eliminaciones)   -> Eliminado
+    (funciones que se retiran próximamente) -> Obsoleto
+    (cambios de seguridad) -> Seguridad
+  Los commits `docs`, `style`, `test`, `build`, `ci` y `chore` normalmente no se listan,
+  salvo que afecten a quien usa o desarrolla el proyecto.
+- Los cambios que rompen compatibilidad (`!` o BREAKING CHANGE) se destacan con "**BREAKING:**".
+- Al publicar una versión, mueve el contenido de "[Sin publicar]" a una sección nueva
+  "[X.Y.Z] - AAAA-MM-DD" y deja "[Sin publicar]" vacío.
+-->
+
+## [Sin publicar]
+
+### Añadido
+
+- **docs:** Ficha Técnica del Sistema, versión 0.1, como documento de referencia del proyecto (alcance, requerimientos, casos de uso, reglas de negocio, arquitectura, tecnologías y modelo de seguridad).
+- **repo:** estructura de monorepo con `mobile-android/` (frontend) y `backend-api/` (backend).
+- **docs:** `README.md` raíz con la descripción del proyecto, arquitectura, convención de commits (Conventional Commits) y flujo de trabajo con GitHub Flow y Pull Requests.
+- **docs:** `mobile-android/README.md` con decisiones de diseño, prerrequisitos y guía de entorno local de la app Android.
+- **docs:** `backend-api/README.md` con decisiones de diseño, borrador de endpoints, prerrequisitos y guía de entorno local de la API.
+- **repo:** `CHANGELOG.md` para el historial de cambios del proyecto.
+
+### Cambiado
+
+- **mobile:** el stack de la app cambia de Java, MVC y SQLite a **Kotlin, arquitectura por capas (presentación, dominio, datos) y Room**. Los métodos de dominio del diagrama de clases pasan a casos de uso.
+- **backend:** el stack de la API cambia de Spring Boot a **Django (con Django REST Framework) y MySQL**. Los cambios de esquema se gestionan con migraciones de Django.
+- **docs:** los README raíz, `mobile-android` y `backend-api` reflejan las nuevas tecnologías. Quedan pendientes de actualizar las secciones 5.2 a 5.4, el diagrama de clases y el diccionario de datos de la Ficha Técnica (por ejemplo, el UUID de `CHAR(36)` a `CHAR(32)` en Django).
+
+### Corregido
+
+### Eliminado
+
+### Seguridad
+
+<!--
+Enlaces de comparación: se agregan cuando exista la URL del repositorio y la primera versión etiquetada.
+
+[Sin publicar]: https://github.com/<organización>/<repositorio>/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/<organización>/<repositorio>/releases/tag/v0.1.0
+-->
