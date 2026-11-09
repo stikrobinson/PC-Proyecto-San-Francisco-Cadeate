@@ -1,0 +1,171 @@
+name: Backend CI
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'backend-v*.*.*'
+    paths:
+      - 'backend-api/**'
+  # Sin filtro "paths" en los PR: así los checks obligatorios siempre se ejecutan
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# Cancela ejecuciones obsoletas de un PR, pero nunca las de main ni las de tags
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: "Backend: Lint & Test"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend-api
+
+    # MySQL para los tests (Django crea y borra "test_<DB_NAME>" = test_cadeate)
+    services:
+      mysql:
+        image: mysql:8.0 # usar la misma serie que en producción
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: cadeate
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    # Mismos nombres que backend-api/.env.example. Valores ficticios, solo para CI.
+    # Si settings.py exige una variable nueva, agregarla también aquí.
+    env:
+      DJANGO_SECRET_KEY: ci-only-insecure-key
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      DB_NAME: cadeate
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_HOST: 127.0.0.1 # no usar "localhost": el cliente MySQL intentaría un socket
+      DB_PORT: "3306"
+      MEDIA_ROOT: /tmp/media
+      CODIGO_COMUNA: codigo-ci
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13" # misma versión que el Dockerfile y el README
+          cache: pip
+          cache-dependency-path: backend-api/requirements.txt
+
+      # GDAL y GEOS (GeoDjango) y cabeceras de MySQL (mysqlclient).
+      # Quitar lo que no aplique si cambian de driver o descartan GeoDjango.
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gdal-bin libgdal-dev libgeos-dev libmysqlclient-dev pkg-config
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install ruff
+          pip install -r requirements.txt
+
+      - name: Run Linter (Ruff)
+        run: ruff check .
+
+      - name: Django checks
+        run: python manage.py check
+
+      - name: Verificar migraciones pendientes
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        run: python manage.py test
+
+  build:
+    name: "Backend: Docker build"
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Docker meta (Versiones y Tags)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=match,pattern=backend-v(.+),group=1
+            type=sha,format=short
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/backend-v') }}
+
+      - name: Login to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend-api
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+  # Crea el GitHub Release con notas automáticas, solo para tags backend-vX.Y.Z
+  release:
+    name: "GitHub Release (Backend)"
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/backend-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Crear release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "El release $TAG ya existe, nada que hacer."
+            exit 0
+          fi
+
+          # Tag anterior del mismo componente, para que las notas no mezclen Android
+          PREV=$(git describe --tags --abbrev=0 --match 'backend-v*' "${TAG}^" 2>/dev/null || true)
+
+          ARGS=()
+          if [ -n "$PREV" ]; then ARGS+=(--notes-start-tag "$PREV"); fi
+          if [[ "$TAG" == *-* ]]; then ARGS+=(--prerelease); fi
+
+          gh release create "$TAG" \
+            --title "Backend ${TAG#backend-v}" \
+            --generate-notes \
+            "${ARGS[@]}"
