@@ -1,3 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">cadeate</string>
+    <string name="app_name">Cadeate Seguro</string>
+
+    <!-- Bienvenida -->
+    <string name="bienvenida_subtitulo">Reporte comunitario de incidentes</string>
+    <string name="bienvenida_comuna">Comuna San Francisco de Cadeate</string>
+    <string name="comenzar">Comenzar</string>
+    <string name="cd_escudo">Escudo de la comuna San Francisco de Cadeate</string>
+
+    <!-- Login -->
+    <string name="login_titulo">Bienvenido</string>
+    <string name="login_subtitulo">Ingresa tus datos para continuar</string>
+    <string name="label_telefono">Número telefónico</string>
+    <string name="label_codigo">Código de la comuna</string>
+    <string name="label_nombre">Nombre completo</string>
+    <string name="ingresar">Ingresar</string>
+    <string name="ingresando">Ingresando…</string>
+    <string name="login_sin_cuenta">¿No tienes cuenta?</string>
+    <string name="registrarse"><b><u>Registrarse</u></b></string>
+
+    <!-- Registro -->
+    <string name="registro_titulo">Crear cuenta</string>
+    <string name="registro_subtitulo">Solo necesitamos tres datos</string>
+    <string name="crear_cuenta">Crear cuenta</string>
+    <string name="creando">Creando cuenta…</string>
+    <string name="registro_con_cuenta">¿Ya tienes cuenta?</string>
+    <string name="ingresar_link"><b><u>Ingresar</u></b></string>
+
+    <!-- Errores de formulario -->
+    <string name="error_nombre">Escribe tu nombre completo</string>
+    <string name="error_telefono">Escribe 10 dígitos, empezando con 09</string>
+    <string name="error_codigo_vacio">Escribe el código de la comuna</string>
+    <string name="error_codigo_invalido">El código de la comuna no es válido</string>
+    <string name="error_telefono_no_registrado">Este número no está registrado. Crea una cuenta.</string>
+    <string name="error_telefono_ya_registrado">Este número ya tiene una cuenta</string>
+    <string name="error_desconocido">Ocurrió un error. Intenta de nuevo.</string>
+
+    <!-- Barra inferior -->
+    <string name="nav_inicio">Inicio</string>
+    <string name="nav_reportar">Reportar</string>
+    <string name="nav_reportes">Reportes</string>
+    <string name="nav_mapa">Mapa</string>
+    <string name="nav_perfil">Perfil</string>
+    <string name="nav_pendientes">Pendientes</string>
+    <string name="nav_contenido">Contenido</string>
+    <string name="nav_usuarios">Usuarios</string>
+
+    <!-- Pantalla principal -->
+    <string name="home_saludo">Hola %1$s.</string>
+    <string name="home_subtitulo_ciudadano">¿Qué deseas hacer hoy?</string>
+    <string name="home_subtitulo_comite">Comité de Gestión de Riesgos</string>
+    <string name="home_subtitulo_admin">Panel de administración</string>
+    <string name="banner_pendiente_sincronizar">Pendiente de sincronizar (%1$d)</string>
+    <string name="banner_por_validar">Incidentes por validar (%1$d)</string>
+
+    <string name="accion_registrar">Registrar Incidente</string>
+    <string name="accion_registrar_desc">Reporta lo que está pasando</string>
+    <string name="accion_mis_reportes">Mis Reportes</string>
+    <string name="accion_mis_reportes_desc">Revisa lo que enviaste</string>
+    <string name="accion_mapa">Mapa</string>
+    <string name="accion_mapa_desc">Incidentes en la comuna</string>
+    <string name="accion_info_preventiva">Información Preventiva</string>
+    <string name="accion_info_preventiva_desc">Aprende a estar preparado</string>
+    <string name="accion_validar">Validar Incidentes</string>
+    <string name="accion_validar_desc">Revisa los reportes recibidos</string>
+    <string name="accion_contenido">Contenido Preventivo</string>
+    <string name="accion_contenido_desc">Publica y actualiza información</string>
+    <string name="accion_usuarios">Usuarios</string>
+    <string name="accion_usuarios_desc">Gestiona los usuarios autorizados</string>
+
+    <!-- Perfil -->
+    <string name="perfil_nombre">Nombre</string>
+    <string name="perfil_telefono">Teléfono</string>
+    <string name="perfil_codigo">Código de la comuna</string>
+    <string name="perfil_rol">Rol</string>
+    <string name="cerrar_sesion">Cerrar sesión</string>
+
+    <!-- Placeholder -->
+    <string name="proximamente">Próximamente</string>
 </resources>

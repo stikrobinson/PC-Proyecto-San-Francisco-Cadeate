@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PLACEHOLDER: reemplazar por el escudo real de la comuna (drawable/ic_escudo.png o .svg importado). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp"
+    android:height="96dp"
+    android:viewportWidth="96"
+    android:viewportHeight="96">
+    <path
+        android:fillColor="#1E8E4E"
+        android:pathData="M48,6 L10,20 V46 C10,68 26,86 48,92 C70,86 86,68 86,46 V20 Z" />
+    <path
+        android:fillColor="#BFE3F7"
+        android:pathData="M48,12 L16,24 V46 C16,64 29,80 48,86 C67,80 80,64 80,46 V24 Z" />
+    <path
+        android:fillColor="#2E9D55"
+        android:pathData="M22,60 L40,30 L50,46 L58,36 L74,60 C66,72 58,80 48,82 C36,78 27,70 22,60 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,30 L45,38 L40,36 L35,38 Z" />
+</vector>

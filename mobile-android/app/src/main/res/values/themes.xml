@@ -1,5 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Cadeate" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.CadeateSeguro" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/azul_primario</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondaryContainer">@color/azul_claro</item>
+        <item name="colorOnSecondaryContainer">@color/azul_primario</item>
+        <item name="colorSurface">@color/white</item>
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:statusBarColor">@color/azul_primario</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <!-- Botón grande y redondeado (DD-03: botones grandes; RNF-04: accesibilidad) -->
+    <style name="Widget.Cadeate.Button" parent="Widget.Material3.Button">
+        <item name="android:minHeight">64dp</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="cornerRadius">32dp</item>
+        <item name="backgroundTint">@color/azul_primario</item>
+    </style>
+
+    <style name="Widget.Cadeate.TextInputLayout" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">28dp</item>
+        <item name="boxCornerRadiusTopEnd">28dp</item>
+        <item name="boxCornerRadiusBottomStart">28dp</item>
+        <item name="boxCornerRadiusBottomEnd">28dp</item>
+        <item name="boxBackgroundColor">@color/white</item>
+        <item name="boxStrokeColor">@color/azul_primario</item>
+        <item name="errorEnabled">true</item>
+    </style>
+
+    <style name="Cadeate.Etiqueta" parent="">
+        <item name="android:textColor">@color/texto</item>
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
 </resources>
