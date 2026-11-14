@@ -76,27 +76,42 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun mostrarTab(itemId: Int) {
-        supportFragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        supportFragmentManager.popBackStack(
+            null,
+            FragmentManager.POP_BACK_STACK_INCLUSIVE
+        )
+
         supportFragmentManager.commit {
+            setReorderingAllowed(true)
             replace(R.id.contenedor, fragmentParaTab(itemId))
         }
-        mostrarTituloDeTab()
+
+        mostrarTituloDeTab(itemId)
     }
+
 
     private fun fragmentParaTab(itemId: Int): Fragment = when (itemId) {
         R.id.nav_inicio -> HomeFragment()
+        R.id.nav_reportar -> ReportarFragment()
+        R.id.nav_reportes -> ReportesFragment()
         R.id.nav_perfil -> PerfilFragment()
-        // TODO: reemplazar cada placeholder por su pantalla real.
         else -> PlaceholderFragment.nueva(
             binding.bottomNav.menu.findItem(itemId).title.toString()
         )
     }
 
-    private fun mostrarTituloDeTab() {
-        val id = binding.bottomNav.selectedItemId
+
+    private fun mostrarTituloDeTab(
+        itemId: Int = binding.bottomNav.selectedItemId
+    ) {
         binding.toolbar.title =
-            if (id == R.id.nav_inicio) getString(R.string.app_name)
-            else binding.bottomNav.menu.findItem(id)?.title ?: getString(R.string.app_name)
+            if (itemId == R.id.nav_inicio) {
+                getString(R.string.app_name)
+            } else {
+                binding.bottomNav.menu.findItem(itemId)?.title
+                    ?: getString(R.string.app_name)
+            }
+
         binding.toolbar.navigationIcon = null
     }
 
