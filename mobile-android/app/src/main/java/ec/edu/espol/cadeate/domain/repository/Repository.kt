@@ -8,7 +8,7 @@ interface ReporteRepository {
 
     suspend fun registrarReporte(reporte: Reporte): Result<Unit>
 
-    fun obtenerReportes(): Flow<List<Reporte>>
+    fun obtenerReportes(usuarioId: String): Flow<List<Reporte>>
 
-    fun contarReportes(): Flow<Int>
+    fun contarReportes(usuarioId: String): Flow<Int>
 }

@@ -24,9 +24,11 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        val usuarioId = (requireActivity() as MainActivity).usuario.id
+
         reporteViewModel = ViewModelProvider(
             this,
-            ReporteViewModelFactory(requireContext())
+            ReporteViewModelFactory(requireContext(), usuarioId)
         )[ReporteViewModel::class.java]
 
         val swPersonasVulnerables =
@@ -82,7 +84,8 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                 gravedad = gravedadSeleccionada!!.text.toString(),
                 personasVulnerables = swPersonasVulnerables.isChecked,
                 descripcion = etDescripcion.text.toString().trim(),
-                fechaRegistro = System.currentTimeMillis()
+                fechaRegistro = System.currentTimeMillis(),
+                usuarioId = usuarioId
             )
 
             reporteViewModel.registrarReporte(reporte)

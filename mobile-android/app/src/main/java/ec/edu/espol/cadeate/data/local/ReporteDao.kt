@@ -12,9 +12,16 @@ interface ReporteDao {
     @Insert
     suspend fun insertarReporte(reporte: ReporteEntity)
 
-    @Query("SELECT * FROM reportes ORDER BY fechaRegistro DESC")
-    fun obtenerTodosLosReportes(): Flow<List<ReporteEntity>>
+    @Query("""
+        SELECT * FROM reportes
+        WHERE usuarioId = :usuarioId
+        ORDER BY fechaRegistro DESC
+    """)
+    fun obtenerReportesPorUsuario(usuarioId: String): Flow<List<ReporteEntity>>
 
-    @Query("SELECT COUNT(*) FROM reportes")
-    fun contarReportes(): Flow<Int>
+    @Query("""
+        SELECT COUNT(*) FROM reportes
+        WHERE usuarioId = :usuarioId
+    """)
+    fun contarReportesPorUsuario(usuarioId: String): Flow<Int>
 }

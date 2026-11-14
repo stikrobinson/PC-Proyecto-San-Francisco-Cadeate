@@ -11,7 +11,8 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 class ReporteViewModel(
-    private val repository: ReporteRepository
+    private val repository: ReporteRepository,
+    private val usuarioId: String
 ) : ViewModel() {
 
     private val _estadoRegistro = MutableLiveData<String?>()
@@ -43,7 +44,7 @@ class ReporteViewModel(
 
     private fun observarReportes() {
         viewModelScope.launch {
-            repository.obtenerReportes().collect { lista ->
+            repository.obtenerReportes(usuarioId).collect { lista ->
                 _reportes.value = lista
             }
         }
@@ -51,7 +52,7 @@ class ReporteViewModel(
 
     private fun observarCantidad() {
         viewModelScope.launch {
-            repository.contarReportes().collect { cantidad ->
+            repository.contarReportes(usuarioId).collect { cantidad ->
                 _cantidadReportes.value = cantidad
             }
         }

@@ -1,3 +1,4 @@
+
 package ec.edu.espol.cadeate.domain.model
 
 data class Reporte(
@@ -7,5 +8,6 @@ data class Reporte(
     val personasVulnerables: Boolean,
     val descripcion: String,
     val fechaRegistro: Long,
-    val estado: String = "Pendiente"
+    val estado: String = "Pendiente",
+    val usuarioId: String
 )

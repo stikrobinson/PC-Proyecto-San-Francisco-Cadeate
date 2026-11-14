@@ -1,3 +1,4 @@
+
 package ec.edu.espol.cadeate.data.repository
 
 import ec.edu.espol.cadeate.data.local.ReporteDao
@@ -22,7 +23,8 @@ class ReporteRepositoryImpl(
                     personasVulnerables = reporte.personasVulnerables,
                     descripcion = reporte.descripcion,
                     fechaRegistro = reporte.fechaRegistro,
-                    estado = reporte.estado
+                    estado = reporte.estado,
+                    usuarioId = reporte.usuarioId
                 )
             )
             Result.success(Unit)
@@ -31,8 +33,10 @@ class ReporteRepositoryImpl(
         }
     }
 
-    override fun obtenerReportes(): Flow<List<Reporte>> {
-        return reporteDao.obtenerTodosLosReportes().map { lista ->
+    override fun obtenerReportes(
+        usuarioId: String
+    ): Flow<List<Reporte>> {
+        return reporteDao.obtenerReportesPorUsuario(usuarioId).map { lista ->
             lista.map { entity ->
                 Reporte(
                     id = entity.id,
@@ -41,13 +45,14 @@ class ReporteRepositoryImpl(
                     personasVulnerables = entity.personasVulnerables,
                     descripcion = entity.descripcion,
                     fechaRegistro = entity.fechaRegistro,
-                    estado = entity.estado
+                    estado = entity.estado,
+                    usuarioId = entity.usuarioId
                 )
             }
         }
     }
 
-    override fun contarReportes(): Flow<Int> {
-        return reporteDao.contarReportes()
+    override fun contarReportes(usuarioId: String): Flow<Int> {
+        return reporteDao.contarReportesPorUsuario(usuarioId)
     }
 }
