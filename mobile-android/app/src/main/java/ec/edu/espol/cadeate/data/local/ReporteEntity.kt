@@ -1,0 +1,19 @@
+package ec.edu.espol.cadeate.data.local
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "reportes")
+data class ReporteEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Int = 0,
+    val tipoIncidente: String,
+    val gravedad: String,
+    val personasVulnerables: Boolean,
+    val descripcion: String,
+    val fechaRegistro: Long,
+    val estado: String = "Pendiente",
+    @ColumnInfo(defaultValue = "''")
+    val usuarioId: String
+)

@@ -1,0 +1,244 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/fondo"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <!-- Tipo de incidente -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="¿Qué ocurrió?"
+            android:textColor="@color/texto"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginBottom="14dp" />
+
+        <RadioGroup
+            android:id="@+id/rgTipoIncidente"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <RadioButton
+                    android:id="@+id/rbInundacion"
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_weight="1"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:text="Inundación"
+                    android:textColor="@color/texto"
+                    android:textSize="16sp"
+                    android:background="@drawable/bg_opcion_reporte"
+                    android:layout_marginEnd="8dp" />
+
+                <RadioButton
+                    android:id="@+id/rbDeslizamiento"
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_weight="1"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:text="Deslizamiento"
+                    android:textColor="@color/texto"
+                    android:textSize="16sp"
+                    android:background="@drawable/bg_opcion_reporte"
+                    android:layout_marginStart="8dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="10dp">
+
+                <RadioButton
+                    android:id="@+id/rbIncendio"
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_weight="1"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:text="Incendio"
+                    android:textColor="@color/texto"
+                    android:textSize="16sp"
+                    android:background="@drawable/bg_opcion_reporte"
+                    android:layout_marginEnd="8dp" />
+
+                <RadioButton
+                    android:id="@+id/rbAccidente"
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_weight="1"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:text="Accidente"
+                    android:textColor="@color/texto"
+                    android:textSize="16sp"
+                    android:background="@drawable/bg_opcion_reporte"
+                    android:layout_marginStart="8dp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:layout_marginTop="10dp">
+
+                <RadioButton
+                    android:id="@+id/rbViaBloqueada"
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_weight="1"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:text="Vía bloqueada"
+                    android:textColor="@color/texto"
+                    android:textSize="16sp"
+                    android:background="@drawable/bg_opcion_reporte"
+                    android:layout_marginEnd="8dp" />
+
+                <RadioButton
+                    android:id="@+id/rbOtro"
+                    android:layout_width="0dp"
+                    android:layout_height="76dp"
+                    android:layout_weight="1"
+                    android:button="@null"
+                    android:gravity="center"
+                    android:text="Otro"
+                    android:textColor="@color/texto"
+                    android:textSize="16sp"
+                    android:background="@drawable/bg_opcion_reporte"
+                    android:layout_marginStart="8dp" />
+            </LinearLayout>
+        </RadioGroup>
+
+        <!-- Gravedad -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Nivel de gravedad"
+            android:textColor="@color/texto"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginTop="28dp"
+            android:layout_marginBottom="14dp" />
+
+        <RadioGroup
+            android:id="@+id/rgGravedad"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbBajo"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1"
+                android:button="@null"
+                android:gravity="center"
+                android:text="Bajo"
+                android:textColor="@color/texto"
+                android:background="@drawable/bg_opcion_reporte"
+                android:layout_marginEnd="5dp" />
+
+            <RadioButton
+                android:id="@+id/rbMedio"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1"
+                android:button="@null"
+                android:gravity="center"
+                android:text="Medio"
+                android:textColor="@color/texto"
+                android:background="@drawable/bg_opcion_reporte"
+                android:layout_marginHorizontal="5dp" />
+
+            <RadioButton
+                android:id="@+id/rbAlto"
+                android:layout_width="0dp"
+                android:layout_height="64dp"
+                android:layout_weight="1"
+                android:button="@null"
+                android:gravity="center"
+                android:text="Alto"
+                android:textColor="@color/texto"
+                android:background="@drawable/bg_opcion_reporte"
+                android:layout_marginStart="5dp" />
+        </RadioGroup>
+
+        <!-- Personas vulnerables -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_tarjeta_reporte"
+            android:padding="18dp"
+            android:layout_marginTop="28dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Hay personas vulnerables afectadas"
+                android:textColor="@color/texto"
+                android:textSize="16sp" />
+
+            <Switch
+                android:id="@+id/swPersonasVulnerables"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <!-- Descripción -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Descripción"
+            android:textColor="@color/texto"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:layout_marginTop="28dp"
+            android:layout_marginBottom="14dp" />
+
+        <EditText
+            android:id="@+id/etDescripcion"
+            android:layout_width="match_parent"
+            android:layout_height="140dp"
+            android:background="@drawable/bg_tarjeta_reporte"
+            android:hint="Cuente brevemente qué está pasando"
+            android:padding="16dp"
+            android:textColor="@color/texto"
+            android:textColorHint="@color/texto_secundario"
+            android:textSize="16sp"
+            android:inputType="textMultiLine"
+            android:gravity="top|start" />
+
+        <Button
+            android:id="@+id/btnRegistrarReporte"
+            android:layout_width="match_parent"
+            android:layout_height="56dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="20dp"
+            android:text="Registrar incidente"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            android:backgroundTint="@color/azul_primario" />
+
+    </LinearLayout>
+</ScrollView>
