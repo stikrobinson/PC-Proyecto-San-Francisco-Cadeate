@@ -5,8 +5,6 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
-  schedule:
-    - cron: '0 12 * * 1' # Lunes 12:00 UTC: revisa CVEs nuevos aunque no haya commits
   # Sin filtro "paths": un secreto puede aparecer en cualquier carpeta del repo
 
 permissions:
@@ -36,21 +34,3 @@ jobs:
 
       - name: Buscar secretos en el historial
         run: ./gitleaks detect --source . --redact --verbose
-
-  dependency-audit:
-    name: Auditoría de dependencias (backend)
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-
-      - name: Auditar requirements.txt
-        run: |
-          pip install pip-audit
-          pip-audit -r backend-api/requirements.txt

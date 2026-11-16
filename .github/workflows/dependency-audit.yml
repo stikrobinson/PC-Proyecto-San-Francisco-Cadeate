@@ -1,0 +1,41 @@
+name: Dependency Audit
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'backend-api/**'
+      - '.github/workflows/dependency-audit.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'backend-api/**'
+      - '.github/workflows/dependency-audit.yml'
+  schedule:
+    - cron: '0 12 * * 1' # Lunes 12:00 UTC: revisa CVEs nuevos aunque no haya commits
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  dependency-audit:
+    name: Auditoría de dependencias en el backend
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Auditar requirements.txt
+        run: |
+          pip install pip-audit
+          pip-audit -r backend-api/requirements.txt
