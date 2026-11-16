@@ -129,21 +129,62 @@ Cuando otros usuarios consultan incidentes (RF-05), los serializers de lectura *
 - Las credenciales de base de datos, la `SECRET_KEY` y las claves externas **no están en el código ni en el repositorio** (5.6.10). Se leen desde **variables de entorno**. El repositorio solo incluye `.env.example` con valores ficticios.
 - `ALLOWED_HOSTS` se configura por entorno.
 
-### 2.11 Propuesta de endpoints
+### 2.11 Endpoints implementados
 
-> **Borrador:** el diseño detallado de la API sigue pendiente en la ficha. Esta tabla es una propuesta para discutir y validar entre el equipo. Las rutas terminan en `/`, que es la convención por defecto de DRF.
+Las rutas terminan en `/`, convención por defecto de DRF.
 
-| Método | Ruta | Descripción | Acceso |
-|--------|------|-------------|--------|
-| `POST` | `/api/auth/registro/` | Registro con nombre, teléfono y código de comuna. | Público |
-| `POST` | `/api/auth/login/` | Identificación con teléfono y código de comuna. | Público |
-| `GET` | `/api/categorias/` | Lista de categorías de incidente. | Autenticado |
-| `POST` | `/api/incidentes/` | Crea un incidente (idempotente por UUID; datos y foto en `multipart`). | Autenticado |
-| `GET` | `/api/incidentes/` | Lista incidentes según rol y filtros (por ejemplo, estado). | Autenticado |
-| `GET` | `/api/incidentes/{uuid}/` | Detalle de un incidente. | Autenticado |
-| `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza o prioriza; actualiza estado y gravedad. | Comité |
-| `GET` | `/api/contenido-preventivo/` | Consulta de contenido preventivo. | Autenticado |
-| `POST` / `PUT` / `DELETE` | `/api/contenido-preventivo/[{id}/]` | Gestión de contenido. | Administrador |
+| Estado | Método | Ruta | Descripción | Acceso |
+|--------|--------|------|-------------|--------|
+| ✅ Implementado | `POST` | `/api/auth/registro/` | Registro con nombre, teléfono y código de comuna. | Público |
+| 🔲 Pendiente | `POST` | `/api/auth/login/` | Identificación con teléfono y código de comuna. | Público |
+| 🔲 Pendiente | `GET` | `/api/auth/perfil/` | Perfil y rol del usuario autenticado. | Autenticado |
+| 🔲 Pendiente | `GET` | `/api/categorias/` | Lista de categorías de incidente. | Autenticado |
+| 🔲 Pendiente | `POST` | `/api/incidentes/` | Crea un incidente (idempotente por UUID; datos y foto en `multipart`). | Autenticado |
+| 🔲 Pendiente | `GET` | `/api/incidentes/` | Lista incidentes según rol y filtros (por ejemplo, estado). | Autenticado |
+| 🔲 Pendiente | `GET` | `/api/incidentes/{uuid}/` | Detalle de un incidente. | Autenticado |
+| 🔲 Pendiente | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza o prioriza; actualiza estado y gravedad. | Comité |
+| 🔲 Pendiente | `GET` | `/api/contenido-preventivo/` | Consulta de contenido preventivo. | Autenticado |
+| 🔲 Pendiente | `POST` / `PUT` / `DELETE` | `/api/contenido-preventivo/[{id}/]` | Gestión de contenido. | Administrador |
+
+#### `POST /api/auth/registro/`
+
+Registra un nuevo usuario con rol **Ciudadano** por defecto. No requiere autenticación.
+
+**Request** — `Content-Type: application/json`
+
+```json
+{
+  "nombre_completo": "Maria Gonzalez",
+  "telefono": "0991234567",
+  "codigo_comuna": "CADEATE2026"
+}
+```
+
+| Campo | Tipo | Obligatorio | Notas |
+|-------|------|-------------|-------|
+| `nombre_completo` | string | ✅ | Máximo 100 caracteres. |
+| `telefono` | string | ✅ | Máximo 15 caracteres. Debe ser único en el sistema (RN-01). |
+| `codigo_comuna` | string | ✅ | Valida pertenencia a la comunidad (RN-03). No se devuelve en la respuesta. |
+
+**Respuesta exitosa** — `201 Created`
+
+```json
+{
+  "id_usuario": 1,
+  "nombre_completo": "Maria Gonzalez",
+  "telefono": "0991234567",
+  "rol": "Ciudadano"
+}
+```
+
+> El campo `codigo_comuna` es de **solo escritura**: se acepta en el request pero nunca se devuelve en la respuesta.
+> El campo `rol` es de **solo lectura**: el cliente no puede asignarlo. Todo usuario nuevo recibe el rol `Ciudadano`.
+
+**Errores**
+
+| Código | Situación | Cuerpo de ejemplo |
+|--------|-----------|-------------------|
+| `400 Bad Request` | Falta un campo obligatorio o el teléfono ya existe. | `{"telefono": ["Ya existe usuario con este Teléfono."]}` |
 
 ---
 

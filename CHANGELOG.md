@@ -34,6 +34,9 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 - **docs:** `mobile-android/README.md` con decisiones de diseño, prerrequisitos y guía de entorno local de la app Android.
 - **docs:** `backend-api/README.md` con decisiones de diseño, borrador de endpoints, prerrequisitos y guía de entorno local de la API.
 - **repo:** `CHANGELOG.md` para el historial de cambios del proyecto.
+- **backend:** endpoint `POST /api/auth/registro/` — registro de usuario con nombre, teléfono y código de comuna; rol `Ciudadano` asignado por defecto; `codigo_comuna` de solo escritura (RN-01, RN-03, RF-01 — actividad 05-001).
+- **backend:** modelos `Rol` y `Usuario` personalizados (`AUTH_USER_MODEL`) con `telefono` como identificador único y FK a `Rol`; migraciones `0001_initial` y `0002_cargar_roles_iniciales` con los tres roles del sistema (RN-04, RN-05).
+- **backend:** `ruff.toml` con configuración de linter para el proyecto Django (ignora `RUF012` — falso positivo en clases del framework).
 
 ### Cambiado
 
