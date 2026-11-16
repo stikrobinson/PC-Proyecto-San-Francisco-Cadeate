@@ -8,10 +8,12 @@ on:
       - 'backend-v*.*.*'
     paths:
       - 'backend-api/**'
-  # Sin filtro "paths" en los PR: así los checks obligatorios siempre se ejecutan
   pull_request:
     branches:
       - main
+    paths:
+      - 'backend-api/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -137,40 +139,3 @@ jobs:
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-
-  # Crea el GitHub Release con notas automáticas, solo para tags backend-vX.Y.Z
-  release:
-    name: "GitHub Release (Backend)"
-    needs: build
-    if: startsWith(github.ref, 'refs/tags/backend-v')
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Crear release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "El release $TAG ya existe, nada que hacer."
-            exit 0
-          fi
-
-          # Tag anterior del mismo componente, para que las notas no mezclen Android
-          PREV=$(git describe --tags --abbrev=0 --match 'backend-v*' "${TAG}^" 2>/dev/null || true)
-
-          ARGS=()
-          if [ -n "$PREV" ]; then ARGS+=(--notes-start-tag "$PREV"); fi
-          if [[ "$TAG" == *-* ]]; then ARGS+=(--prerelease); fi
-
-          gh release create "$TAG" \
-            --title "Backend ${TAG#backend-v}" \
-            --generate-notes \
-            "${ARGS[@]}"

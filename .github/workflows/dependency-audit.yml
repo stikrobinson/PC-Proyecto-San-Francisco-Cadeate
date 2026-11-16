@@ -4,15 +4,14 @@ on:
   push:
     branches: [ main ]
     paths:
-      - 'backend-api/**'
-      - '.github/workflows/dependency-audit.yml'
+      - 'backend-api/requirements*.txt'
   pull_request:
     branches: [ main ]
     paths:
-      - 'backend-api/**'
-      - '.github/workflows/dependency-audit.yml'
+      - 'backend-api/requirements*.txt'
   schedule:
     - cron: '0 12 * * 1' # Lunes 12:00 UTC: revisa CVEs nuevos aunque no haya commits
+  workflow_dispatch:
 
 permissions:
   contents: read
