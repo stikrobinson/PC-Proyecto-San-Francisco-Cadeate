@@ -1,0 +1,25 @@
+# Configuración de Ruff para backend-api
+# https://docs.astral.sh/ruff/configuration/
+
+# Excluir la carpeta backend_api/ residual (generada por startproject, no activa).
+# El proyecto Django real vive en config/ y apps/.
+# Si se elimina del repositorio, remover esta línea también.
+extend-exclude = ["backend_api"]
+
+[lint]
+# Reglas habilitadas (mismo conjunto que usa el CI)
+select = ["E", "F", "I", "W", "RUF"]
+
+ignore = [
+    # RUF012: "Mutable class attributes should be annotated with ClassVar"
+    # Falso positivo en clases de Django y DRF: las migraciones (dependencies,
+    # operations), los modelos (REQUIRED_FIELDS) y las vistas (permission_classes,
+    # authentication_classes) usan listas/dicts como atributos de clase por
+    # convención del framework — no son variables de instancia mutables.
+    "RUF012",
+]
+
+[lint.per-file-ignores]
+# Las migraciones las genera Django automáticamente; no se editan a mano.
+# Solo se ignoran líneas largas para no enmascarar errores reales.
+"apps/*/migrations/*.py" = ["E501"]
