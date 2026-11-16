@@ -89,12 +89,15 @@ jobs:
         run: ruff check .
 
       - name: Django checks
+        working-directory: backend-api/backend_api
         run: python manage.py check
 
       - name: Verificar migraciones pendientes
+        working-directory: backend-api/backend_api
         run: python manage.py makemigrations --check --dry-run
 
       - name: Run tests
+        working-directory: backend-api/backend_api
         run: python manage.py test
 
   build:
