@@ -7,7 +7,8 @@ on:
       - 'android-v*.*.*' # Ej.: android-v1.0.0, android-v2.1.3
     paths:
       - 'mobile-android/**'
-  # Sin filtro "paths" en los PR: así los checks obligatorios siempre se ejecutan
+  # Sin filtro "paths" en los PR: el filtrado se hace en el job "changes",
+  # así los checks obligatorios siempre se ejecutan (o se omiten como exitosos)
   pull_request:
     branches: [ main ]
 
@@ -20,9 +21,33 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Job 0: decide si hay cambios de Android que probar (solo en PR)
+  changes:
+    name: "Detectar cambios"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      android: ${{ steps.filter.outputs.android }}
+    steps:
+      # Solo en PR: en push/tags la condición de "ci_checks" no depende del filtro
+      - uses: dorny/paths-filter@v3
+        if: github.event_name == 'pull_request'
+        id: filter
+        with:
+          filters: |
+            android:
+              - 'mobile-android/**'
+              - '.github/workflows/android-ci.yml'
+
   # Job 1: CI - Ejecución de Pruebas y Linting
   ci_checks:
     name: "Android: Lint & Test"
+    needs: changes
+    # En PR solo corre si cambió Android; en push (main y tags) siempre
+    if: github.event_name != 'pull_request' || needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:

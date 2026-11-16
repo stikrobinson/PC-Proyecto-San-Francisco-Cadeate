@@ -6,11 +6,10 @@ on:
     paths:
       - 'backend-api/**'
       - '.github/workflows/dependency-audit.yml'
+  # Sin filtro "paths" en los PR: el filtrado se hace en el job "changes",
+  # así el check obligatorio siempre aparece (ejecutado u omitido como exitoso)
   pull_request:
     branches: [ main ]
-    paths:
-      - 'backend-api/**'
-      - '.github/workflows/dependency-audit.yml'
   schedule:
     - cron: '0 12 * * 1' # Lunes 12:00 UTC: revisa CVEs nuevos aunque no haya commits
 
@@ -22,8 +21,30 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    name: "Detectar cambios"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+    steps:
+      # Solo en PR: en push y schedule la auditoría corre siempre
+      - uses: dorny/paths-filter@v3
+        if: github.event_name == 'pull_request'
+        id: filter
+        with:
+          filters: |
+            backend:
+              - 'backend-api/**'
+              - '.github/workflows/dependency-audit.yml'
+
   dependency-audit:
     name: Auditoría de dependencias en el backend
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
