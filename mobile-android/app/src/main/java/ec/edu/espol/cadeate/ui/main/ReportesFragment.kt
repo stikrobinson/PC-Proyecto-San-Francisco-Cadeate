@@ -64,6 +64,11 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
 
         val tarjeta = LinearLayout(contexto).apply {
             orientation = LinearLayout.VERTICAL
+
+            setOnClickListener {
+                (requireActivity() as MainActivity).abrirDetalleReporte(reporte.id)
+            }
+
             setPadding(36, 36, 36, 36)
             background = GradientDrawable().apply {
                 setColor(Color.WHITE)

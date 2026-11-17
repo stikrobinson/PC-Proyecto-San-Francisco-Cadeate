@@ -1,4 +1,3 @@
-
 package ec.edu.espol.cadeate.data.repository
 
 import ec.edu.espol.cadeate.data.local.ReporteDao
@@ -49,6 +48,26 @@ class ReporteRepositoryImpl(
                     usuarioId = entity.usuarioId
                 )
             }
+        }
+    }
+
+    override suspend fun obtenerReportePorId(
+        reporteId: Int,
+        usuarioId: String
+    ): Reporte? {
+        val entity = reporteDao.obtenerReportePorId(reporteId, usuarioId)
+
+        return entity?.let {
+            Reporte(
+                id = it.id,
+                tipoIncidente = it.tipoIncidente,
+                gravedad = it.gravedad,
+                personasVulnerables = it.personasVulnerables,
+                descripcion = it.descripcion,
+                fechaRegistro = it.fechaRegistro,
+                estado = it.estado,
+                usuarioId = it.usuarioId
+            )
         }
     }
 

@@ -1,4 +1,3 @@
-
 package ec.edu.espol.cadeate.data.local
 
 import androidx.room.Dao
@@ -18,6 +17,16 @@ interface ReporteDao {
         ORDER BY fechaRegistro DESC
     """)
     fun obtenerReportesPorUsuario(usuarioId: String): Flow<List<ReporteEntity>>
+
+    @Query("""
+    SELECT * FROM reportes
+    WHERE id = :reporteId AND usuarioId = :usuarioId
+    LIMIT 1
+""")
+    suspend fun obtenerReportePorId(
+        reporteId: Int,
+        usuarioId: String
+    ): ReporteEntity?
 
     @Query("""
         SELECT COUNT(*) FROM reportes
