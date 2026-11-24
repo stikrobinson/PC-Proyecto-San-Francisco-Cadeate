@@ -5,6 +5,7 @@ from .views import (
     IncidenteComunidadView,
     IncidenteDetalleView,
     IncidenteFotoView,
+    IncidentePendienteListaView,
     IncidentePropioListaView,
 )
 
@@ -14,6 +15,11 @@ urlpatterns = [
     path("categorias/", CategoriaIncidenteListaView.as_view(), name="categorias"),
     path("incidentes/", IncidenteComunidadView.as_view(), name="comunidad"),
     path("incidentes/mios/", IncidentePropioListaView.as_view(), name="mios"),
+    path(
+        "incidentes/pendientes/",
+        IncidentePendienteListaView.as_view(),
+        name="pendientes",
+    ),
     path(
         "incidentes/<uuid:id_incidente>/",
         IncidenteDetalleView.as_view(),

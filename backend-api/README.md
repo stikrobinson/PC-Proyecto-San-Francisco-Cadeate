@@ -145,6 +145,7 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `POST` | `/api/incidentes/` | Recibe un reporte con el UUID de la app, GPS y fotografía. | Autenticado |
 | ✅ Implementado | `GET` | `/api/incidentes/` | Lista comunitaria de incidentes validados y atendidos. | Autenticado |
 | ✅ Implementado | `GET` | `/api/incidentes/mios/` | Lista paginada de reportes propios en cualquier estado. | Autenticado |
+| ✅ Implementado | `GET` | `/api/incidentes/pendientes/` | Cola paginada de incidentes recibidos. | Comité |
 | ✅ Implementado | `GET` | `/api/incidentes/{uuid}/` | Detalle según la cuenta y el estado del incidente. | Autenticado |
 | ✅ Implementado | `GET` | `/api/incidentes/{uuid}/foto/` | Fotografía privada del incidente. | Creador o Comité |
 | 🔲 Pendiente | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza o prioriza; actualiza estado y gravedad. | Comité |
@@ -271,6 +272,13 @@ omiten identidad y contacto del reportante.
 Envía el mismo token Bearer a `foto_url` para obtener el JPEG o PNG. El acceso a
 la foto se comprueba en cada solicitud. Un incidente fuera de la visibilidad de
 la cuenta, o una fotografía que ya no está disponible, devuelve `404`.
+
+### Incidentes pendientes del Comité (05-017)
+
+`GET /api/incidentes/pendientes/` lista únicamente reportes en estado
+`recibido`, del más reciente al más antiguo. Usa la misma paginación que los
+demás listados. Cada entrada incluye el UUID para consultar el detalle
+y la evidencia.
 
 ## 3. Estructura del módulo
 

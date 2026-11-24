@@ -96,3 +96,28 @@ class ModeracionTests(APITestCase):
         self.autenticar(self.creador)
         self.incidente.foto_ruta.storage.delete(self.incidente.foto_ruta.name)
         self.assertEqual(self.client.get(url).status_code, 404)
+
+
+    def test_pendientes_pagina_reportes_recibidos_solo_para_comite(self):
+        url = reverse("incidentes:pendientes")
+        Incidente.objects.create(
+            pk=uuid4(), creador=self.creador, categoria=self.categoria,
+            estado=Incidente.Estado.VALIDADO,
+        )
+        nuevo = Incidente.objects.create(
+            pk=uuid4(), creador=self.vecino, categoria=self.categoria,
+        )
+
+        self.assertEqual(self.client.get(url).status_code, 401)
+        for usuario in (self.creador, self.admin):
+            with self.subTest(rol=usuario.rol.nombre_rol):
+                self.autenticar(usuario)
+                self.assertEqual(self.client.get(url).status_code, 403)
+
+        self.autenticar(self.comite)
+        pagina = self.client.get(url, {"page_size": 1}).data
+        self.assertEqual(pagina["count"], 2)
+        self.assertEqual(pagina["results"][0]["id_incidente"], str(nuevo.pk))
+        self.assertIsNotNone(pagina["next"])
+        segunda = self.client.get(url, {"page_size": 1, "page": 2}).data
+        self.assertEqual(segunda["results"][0]["id_incidente"], str(self.incidente.pk))

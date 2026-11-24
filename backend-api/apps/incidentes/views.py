@@ -8,7 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from .models import CategoriaIncidente, Incidente
-from .permissions import es_comite
+from .permissions import EsComite, es_comite
 from .serializers import (
     CategoriaIncidenteSerializer,
     IncidenteComunitarioSerializer,
@@ -120,3 +120,14 @@ class IncidenteFotoView(APIView):
             filename=f"incidente-{incidente.pk}.{extension}",
             headers={"Cache-Control": "private, no-store"},
         )
+
+
+class IncidentePendienteListaView(generics.ListAPIView):
+    permission_classes = [EsComite]
+    serializer_class = IncidenteDetalleComunitarioSerializer
+    pagination_class = IncidentePaginacion
+    queryset = (
+        Incidente.objects.filter(estado=Incidente.Estado.RECIBIDO)
+        .select_related("categoria")
+        .defer("ubicacion", "foto_ruta", "descripcion")
+    )

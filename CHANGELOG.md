@@ -28,6 +28,7 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Añadido
 
+- **backend:** cola paginada de incidentes recibidos para el Comité (05-017, CU-03).
 - **backend:** detalle de incidentes según visibilidad y acceso privado a la evidencia (05-016, RF-05).
 - **backend:** validación del creador, categoría, prioridad, ubicación y foto de incidentes, almacenamiento privado y reintentos por UUID. Listados paginados de reportes propios y comunitarios (05-008 a 05-015, RF-05, RF-08, RN-08 a RN-13 y RN-22).
 - **backend:** creación autenticada de incidentes con el UUID de la app y fecha del servidor mediante `POST /api/incidentes/` (05-007, RN-07, RN-08, RN-11, RN-22).
