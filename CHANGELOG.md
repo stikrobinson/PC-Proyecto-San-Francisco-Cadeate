@@ -28,6 +28,7 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Añadido
 
+- **backend:** creación autenticada de incidentes con el UUID de la app y fecha del servidor mediante `POST /api/incidentes/` (05-007, RN-07, RN-08, RN-11, RN-22).
 - **backend:** catálogo inicial y listado autenticado de categorías de incidentes con `GET /api/categorias/` (05-006, RN-09).
 - **backend:** inicio de sesión con teléfono y código de comuna, emisión de token Bearer y verificación de sesión (05-004).
 - **docs:** Ficha Técnica del Sistema, versión 0.1, como documento de referencia del proyecto (alcance, requerimientos, casos de uso, reglas de negocio, arquitectura, tecnologías y modelo de seguridad).

@@ -82,7 +82,7 @@ Detalle importante: en la validación, el `id_validador` se toma **del usuario a
 
 ### 2.5 Sincronización idempotente (CU-02, RN-22)
 
-Cada incidente llega con el **UUID generado en la app**, que es la clave primaria. Antes de insertar:
+Cada incidente llega con el **UUID generado en la app**, que es la clave primaria. La actividad 05-007 devuelve `409` para un UUID en uso. La confirmación idempotente de reintentos corresponde a la actividad 05-013 y seguirá este flujo:
 
 - Si el UUID **no existe**, se crea el incidente (respuesta `201`).
 - Si el UUID **ya existe** (reintento técnico), **no se crea una segunda copia** y se responde con éxito (`200`) para que la app lo marque como `sincronizado`.
@@ -140,7 +140,7 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `GET` | `/api/auth/sesion/` | Confirma la validez de la sesión sin devolver datos personales. | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/auth/perfil/` | Perfil y rol del usuario autenticado. | Autenticado |
 | ✅ Implementado | `GET` | `/api/categorias/` | Lista de categorías de incidente. | Autenticado |
-| 🔲 Pendiente | `POST` | `/api/incidentes/` | Crea un incidente (idempotente por UUID; datos y foto en `multipart`). | Autenticado |
+| ✅ Implementado (05-007) | `POST` | `/api/incidentes/` | Crea un incidente con el UUID enviado por la app. | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/incidentes/` | Lista incidentes según rol y filtros (por ejemplo, estado). | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/incidentes/{uuid}/` | Detalle de un incidente. | Autenticado |
 | 🔲 Pendiente | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza o prioriza; actualiza estado y gravedad. | Comité |
@@ -212,6 +212,27 @@ por proceso con la caché local predeterminada y devuelve `429` al exceder el l�
 Envía `Authorization: Bearer <token>`. La API devuelve `200` con un arreglo
 ordenado por nombre. Cada elemento incluye `id_categoria`, `nombre` y
 `descripcion`, que puede ser `null`. Una sesión ausente o inválida devuelve `401`.
+
+### Creación de incidentes (05-007)
+
+Envía `Authorization: Bearer <token>` a `POST /api/incidentes/` con
+`Content-Type: application/json`. Obtén `id_categoria` del catálogo
+`GET /api/categorias/`.
+
+```json
+{
+  "id_incidente": "5eb7b8df-ab17-4eaf-bf89-b3cc0406bda2",
+  "id_categoria": 1,
+  "descripcion": "La vía está inundada."
+}
+```
+
+La descripción es opcional. La API asocia el incidente a la cuenta autenticada
+y registra la fecha en el servidor. Una creación devuelve `201` con los campos
+del incidente y `fecha_hora`. Un cuerpo inválido devuelve `400`, y una sesión
+ausente o inválida devuelve `401`. Por ahora, un UUID en uso devuelve `409`.
+Los campos de gravedad, ubicación y fotografía se incorporan en actividades
+posteriores.
 
 ## 3. Estructura del módulo
 
