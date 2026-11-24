@@ -82,12 +82,14 @@ Detalle importante: en la validación, el `id_validador` se toma **del usuario a
 
 ### 2.5 Sincronización idempotente (CU-02, RN-22)
 
-Cada incidente llega con el **UUID generado en la app**, que es la clave primaria. La actividad 05-007 devuelve `409` para un UUID en uso. La confirmación idempotente de reintentos corresponde a la actividad 05-013 y seguirá este flujo:
+El UUID generado en la app es la clave primaria. La primera solicitud válida
+devuelve `201`. Un reintento válido con el mismo UUID y creador devuelve `200`
+con el reporte original y la app puede marcarlo como sincronizado. Un UUID
+asociado a otra cuenta devuelve `409` sin revelar el reporte.
 
-- Si el UUID **no existe**, se crea el incidente (respuesta `201`).
-- Si el UUID **ya existe** (reintento técnico), **no se crea una segunda copia** y se responde con éxito (`200`) para que la app lo marque como `sincronizado`.
-
-La creación se hace dentro de una transacción (`transaction.atomic`) y captura el `IntegrityError` por clave duplicada, para que dos reintentos simultáneos tampoco generen duplicados.
+La clave primaria garantiza un solo registro por UUID. El alta y la asociación
+de la referencia de la foto comparten una transacción. Un reintento nunca
+reemplaza los datos ni vuelve a guardar la foto.
 
 Hay que distinguir dos casos (5.6.11):
 
@@ -101,17 +103,17 @@ Hay que distinguir dos casos (5.6.11):
 Tablas: `rol`, `usuario`, `categoria_incidente`, `incidente`, `contenido_preventivo` (diccionario de datos, 4.3), definidas como **modelos de Django** y creadas con **migraciones**.
 
 - **UUID:** `incidente.id_incidente` es un `UUIDField` como clave primaria y **sin autogeneración en el servidor**: lo asigna la app. Con MySQL, Django lo guarda como `CHAR(32)` (sin guiones), no `CHAR(36)` como indica el diccionario de datos. Es equivalente, y la API sigue enviando y recibiendo el formato con guiones. Ver [pendientes](#8-pendientes-de-definir).
-- **Ubicación:** `incidente.ubicacion` es `POINT NOT NULL`. Se propone usar **GeoDjango** (`PointField`, SRID 4326), que exige instalar GDAL y GEOS (ver [prerrequisitos](#4-prerrequisitos)). Un `Point` se construye como **(longitud, latitud)**; hay que cubrir con pruebas que las coordenadas no se inviertan.
+- **Ubicación**. GeoDjango guarda un `POINT` con SRID 4326. El backend usa el orden (longitud, latitud) al intercambiar el punto con MySQL. Los reportes anteriores a esta migración pueden tener ubicación nula y no tener una foto registrada. Los reportes nuevos requieren ambos datos.
 - Los valores permitidos de gravedad se restringen con `choices` y validación del serializer.
 - Las relaciones y restricciones del modelo (claves foráneas, `unique`, `null`) preservan la consistencia (5.6.9).
 - Todos los cambios de esquema se hacen **solo con migraciones** versionadas en el repositorio. No se modifica la base manualmente.
 
 ### 2.7 Fotografías
 
-- En la base de datos se guarda **solo la referencia** (`foto_ruta`, mediante `ImageField`), no el archivo (5.6.7). Los archivos van a `MEDIA_ROOT`, fuera del código.
-- Antes de aceptar una foto se valida: formato permitido (Pillow verifica que sea una imagen válida), tamaño máximo y que esté asociada a un incidente válido.
-- Se reciben únicamente por HTTPS, como `multipart/form-data`.
-- Django **no debe servir las fotos en producción**: eso lo hace el servidor web. Cómo se controla su acceso está en [pendientes](#8-pendientes-de-definir).
+- `foto_ruta` guarda una referencia relativa. El archivo vive en `MEDIA_ROOT`, bajo un nombre generado por el servidor.
+- La API acepta JPEG y PNG estáticos de hasta 5 MiB y 24 megapíxeles. Comprueba el contenido antes de guardar el archivo.
+- El cliente envía la foto en `multipart/form-data` por HTTPS en producción.
+- Mantén `MEDIA_ROOT` como almacenamiento privado. Las respuestas del API indican si hay foto mediante `tiene_foto`.
 
 ### 2.8 Privacidad en las respuestas
 
@@ -140,8 +142,9 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `GET` | `/api/auth/sesion/` | Confirma la validez de la sesión sin devolver datos personales. | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/auth/perfil/` | Perfil y rol del usuario autenticado. | Autenticado |
 | ✅ Implementado | `GET` | `/api/categorias/` | Lista de categorías de incidente. | Autenticado |
-| ✅ Implementado (05-007) | `POST` | `/api/incidentes/` | Crea un incidente con el UUID enviado por la app. | Autenticado |
-| 🔲 Pendiente | `GET` | `/api/incidentes/` | Lista incidentes según rol y filtros (por ejemplo, estado). | Autenticado |
+| ✅ Implementado | `POST` | `/api/incidentes/` | Recibe un reporte con el UUID de la app, GPS y fotografía. | Autenticado |
+| ✅ Implementado | `GET` | `/api/incidentes/` | Lista comunitaria de incidentes validados y atendidos. | Autenticado |
+| ✅ Implementado | `GET` | `/api/incidentes/mios/` | Lista paginada de reportes propios en cualquier estado. | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/incidentes/{uuid}/` | Detalle de un incidente. | Autenticado |
 | 🔲 Pendiente | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza o prioriza; actualiza estado y gravedad. | Comité |
 | 🔲 Pendiente | `GET` | `/api/contenido-preventivo/` | Consulta de contenido preventivo. | Autenticado |
@@ -213,26 +216,48 @@ Envía `Authorization: Bearer <token>`. La API devuelve `200` con un arreglo
 ordenado por nombre. Cada elemento incluye `id_categoria`, `nombre` y
 `descripcion`, que puede ser `null`. Una sesión ausente o inválida devuelve `401`.
 
-### Creación de incidentes (05-007)
+### Envío y consulta de incidentes (05-007 a 05-015)
 
-Envía `Authorization: Bearer <token>` a `POST /api/incidentes/` con
-`Content-Type: application/json`. Obtén `id_categoria` del catálogo
-`GET /api/categorias/`.
+Envía la sesión Bearer y un formulario `multipart/form-data` a
+`POST /api/incidentes/`. Usa un UUID generado por la app y un identificador
+de `GET /api/categorias/`.
 
-```json
-{
-  "id_incidente": "5eb7b8df-ab17-4eaf-bf89-b3cc0406bda2",
-  "id_categoria": 1,
-  "descripcion": "La vía está inundada."
-}
+| Campo | Requisito |
+|-------|-----------|
+| `id_incidente` | UUID del reporte. |
+| `id_categoria` | Identificador de una categoría existente. |
+| `latitud`, `longitud` | Valores decimales finitos entre −90 y 90 y entre −180 y 180, respectivamente. MySQL representa −180 como 180. |
+| `foto` | Archivo JPEG o PNG estático de hasta 5 MiB y 24 megapíxeles. |
+| `gravedad` | `Bajo`, `Medio` o `Alto`. Por defecto `Bajo`. |
+| `afecta_vulnerables` | Booleano. Por defecto `false`. |
+| `descripcion` | Texto opcional. |
+
+```bash
+curl -X POST "$API_URL/api/incidentes/" \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "id_incidente=5eb7b8df-ab17-4eaf-bf89-b3cc0406bda2" \
+  -F "id_categoria=$ID_CATEGORIA" \
+  -F "latitud=-1.792" -F "longitud=-80.755" \
+  -F "gravedad=Medio" -F "afecta_vulnerables=false" \
+  -F "foto=@foto.jpg"
 ```
 
-La descripción es opcional. La API asocia el incidente a la cuenta autenticada
-y registra la fecha en el servidor. Una creación devuelve `201` con los campos
-del incidente y `fecha_hora`. Un cuerpo inválido devuelve `400`, y una sesión
-ausente o inválida devuelve `401`. Por ahora, un UUID en uso devuelve `409`.
-Los campos de gravedad, ubicación y fotografía se incorporan en actividades
-posteriores.
+El backend toma el creador de la sesión, registra `fecha_hora` y asigna el
+estado `recibido`. La respuesta usa `201` al guardar y `200` al confirmar un
+reintento del mismo creador. Datos inválidos devuelven `400`, una sesión
+inválida devuelve `401`, el UUID de otra cuenta devuelve `409` y un tipo de
+solicitud distinto de multipart devuelve `415`.
+
+`GET /api/incidentes/mios/` devuelve todos los estados del usuario autenticado,
+incluidos su descripción, coordenadas y `tiene_foto`. `GET /api/incidentes/`
+muestra a los tres roles el resumen de reportes `validado` y `atendido`. Este
+resumen contiene UUID, categoría, fecha, gravedad, afectación a vulnerables y
+estado. Las consultas comunitarias admiten filtros por `id_categoria`,
+`estado` y `gravedad`.
+
+Ambos listados devuelven `count`, `next`, `previous` y `results`, del más
+reciente al más antiguo. Usa `page` y `page_size`. El tamaño predeterminado
+es 20 y el máximo es 100.
 
 ## 3. Estructura del módulo
 
@@ -272,7 +297,7 @@ backend-api/
 |-------------|---------|
 | **Git** | Para clonar y colaborar. |
 | **Python y `pip`** | **Python 3.13**, la misma versión que usan el CI y la imagen Docker (ver [sección 8](#8-integración-continua-docker-y-publicación)). Python 3.13 requiere Django 5.1.3 o superior y una versión reciente de `mysqlclient`. Si el equipo fija otra versión, se cambia a la vez aquí, en `backend-ci.yml` y en el `Dockerfile`. Se trabaja siempre dentro de un entorno virtual (`venv`). |
-| **MySQL** | Servidor con soporte de datos espaciales (se recomienda la serie 8.x; el CI usa 8.0). |
+| **MySQL** | Servidor con soporte de datos espaciales (mínimo 8.4). |
 | **Driver de MySQL para Python** | `mysqlclient` (requiere las cabeceras de desarrollo de MySQL y un compilador) o `PyMySQL` como alternativa de instalación más simple. Por definir. |
 | **GDAL y GEOS** | Librerías de sistema que GeoDjango necesita para el campo `PointField`. Ver instalación en el paso 3 de la guía. |
 | **Cliente HTTP** (opcional) | Postman, Insomnia o `curl` para probar los endpoints. |
@@ -406,7 +431,7 @@ python manage.py makemigrations --check --dry-run    # falla si falta una migrac
 python manage.py test
 ```
 
-Ejecuta estos cuatro comandos antes de abrir un PR: son los mismos que corre el CI, contra un MySQL 8.0 (ver [sección 8](#8-integración-continua-docker-y-publicación)). El `makemigrations --check` falla cuando cambiaste un modelo y olvidaste comitear su migración.
+Ejecuta estos cuatro comandos antes de abrir un PR: son los mismos que corre el CI, contra un MySQL 8.4 (ver [sección 8](#8-integración-continua-docker-y-publicación)). El `makemigrations --check` falla cuando cambiaste un modelo y olvidaste comitear su migración.
 
 Casos que toda PR del backend debería cubrir cuando toque estas áreas:
 
@@ -414,7 +439,7 @@ Casos que toda PR del backend debería cubrir cuando toque estas áreas:
 - Una gravedad fuera de `Bajo`/`Medio`/`Alto` se rechaza.
 - Un usuario sin rol Comité **no puede** validar incidentes; uno sin rol Administrador **no puede** modificar contenido preventivo.
 - El `id_validador` se toma del usuario autenticado y no del cuerpo de la petición.
-- Coordenadas fuera de rango o invertidas, y fotos de formato o tamaño no permitidos, se rechazan.
+- Las coordenadas fuera de rango se rechazan y MySQL conserva el orden longitud, latitud. Las fotos deben cumplir el formato y tamaño permitidos.
 - Las respuestas de lectura no exponen datos personales del reportante.
 - Un error interno no expone trazas ni detalles técnicos en la respuesta.
 
@@ -428,13 +453,13 @@ El workflow [`backend-ci.yml`](../.github/workflows/backend-ci.yml) se ejecuta e
 
 | Job | Cuándo corre | Qué hace |
 |-----|--------------|----------|
-| `Backend: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `backend-api/` y tags `backend-v*` | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test`, contra un MySQL 8.0. |
+| `Backend: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `backend-api/` y tags `backend-v*` | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test`, contra un MySQL 8.4. |
 | `Backend: Docker build` | Igual que el anterior, si este pasó | Construye la imagen con el `Dockerfile`. En un PR solo la construye (valida que compile); en `main` y en tags la publica en GHCR. |
 | `GitHub Release (Backend)` | Solo tags `backend-vX.Y.Z` | Crea el GitHub Release con notas automáticas, a partir de los PR fusionados desde el tag del backend anterior. |
 
 Detalles del entorno de CI:
 
-- **MySQL:** servicio `mysql:8.0` con la base `cadeate`. Django crea y borra `test_cadeate`, igual que en local. `DB_HOST` es `127.0.0.1` y no `localhost`, porque con `localhost` el cliente MySQL intenta usar un socket de Unix.
+- **MySQL:** servicio `mysql:8.4` con la base `cadeate`. Django crea y borra `test_cadeate`, igual que en local. `DB_HOST` es `127.0.0.1` y no `localhost`, porque con `localhost` el cliente MySQL intenta usar un socket de Unix.
 - **Variables de entorno:** los mismos nombres de la [sección 6](#6-variables-de-entorno), con valores ficticios, en el bloque `env:` del job de pruebas. **Si `settings.py` exige una variable nueva, hay que agregarla también a `.env.example` y al `env:` de `backend-ci.yml`**; si no, los tests fallan en el CI aunque pasen en tu equipo.
 - **Librerías de sistema:** el CI instala `gdal-bin`, `libgdal-dev` y `libgeos-dev` (GeoDjango, igual que el paso 3 de la [guía local](#5-guía-paso-a-paso-del-entorno-local)) y `libmysqlclient-dev` (para compilar `mysqlclient`). Si el equipo elige `PyMySQL` o descarta GeoDjango, se quitan del workflow y del `Dockerfile`.
 - **Versión de Python:** debe ser **la misma** en tres lugares: `python-version` de `backend-ci.yml`, `PYTHON_VERSION` del `Dockerfile` y la sección 4 de este README. Si difieren, los tests pueden pasar con una versión mientras producción corre otra.
@@ -443,10 +468,10 @@ Detalles del entorno de CI:
 
 El `Dockerfile` está en `backend-api/` y tiene dos etapas: una que compila las dependencias y otra, más liviana, que solo contiene lo necesario para ejecutar.
 
-- Parte de `python:3.13-slim-bookworm` e instala las librerías de ejecución de MySQL, GDAL y GEOS.
+- Parte de `python:3.13-slim` e instala las librerías de ejecución de GDAL y GEOS.
 - El contenedor corre como usuario sin privilegios (`appuser`), no como root.
 - Arranca con `gunicorn config.wsgi:application`. **`gunicorn` debe estar en `requirements.txt`.**
-- `MEDIA_ROOT` es `/app/media`, declarado como volumen. Las fotografías **deben guardarse en un volumen persistente**, porque el sistema de archivos del contenedor se pierde al recrearlo.
+- `MEDIA_ROOT` es `/app/media` en la configuración predeterminada del contenedor. Las fotografías **deben guardarse en un volumen persistente**, porque el sistema de archivos del contenedor se pierde al recrearlo.
 - **No ejecuta migraciones ni `collectstatic` al arrancar.** Las migraciones se corren de forma explícita (ver abajo).
 - El `.dockerignore` deja fuera `.git`, `.env`, entornos virtuales, `media/` y cachés. Los secretos nunca deben quedar dentro de la imagen: se pasan como variables de entorno al ejecutar el contenedor.
 - La imagen no termina TLS: el HTTPS lo resuelve el servidor web o proxy (sección 2.10). En producción `DJANGO_DEBUG=False` y `DJANGO_ALLOWED_HOSTS` con el dominio real.

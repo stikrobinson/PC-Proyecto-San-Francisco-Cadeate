@@ -1,6 +1,8 @@
-from rest_framework import serializers, status
-from rest_framework.exceptions import APIException
+from math import isfinite
 
+from rest_framework import serializers
+
+from .fotos import validar_foto
 from .models import CategoriaIncidente, Incidente
 
 
@@ -11,30 +13,80 @@ class CategoriaIncidenteSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class UUIDIncidenteEnUso(APIException):
-    status_code = status.HTTP_409_CONFLICT
-    default_detail = "Ya existe un incidente con ese UUID."
-    default_code = "uuid_incidente_en_uso"
+class CoordenadaField(serializers.FloatField):
+    def to_internal_value(self, data):
+        valor = super().to_internal_value(data)
+        if not isfinite(valor):
+            raise serializers.ValidationError("Ingresa una coordenada finita.")
+        return valor
 
 
-class IncidenteCreacionSerializer(serializers.ModelSerializer):
+class IncidenteCreacionSerializer(serializers.Serializer):
     id_incidente = serializers.UUIDField()
     id_categoria = serializers.PrimaryKeyRelatedField(
         source="categoria",
         queryset=CategoriaIncidente.objects.all(),
     )
+    descripcion = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True,
+    )
+    gravedad = serializers.ChoiceField(
+        choices=Incidente.Gravedad.choices,
+        default=Incidente.Gravedad.BAJO,
+    )
+    afecta_vulnerables = serializers.BooleanField(default=False)
+    latitud = CoordenadaField(min_value=-90, max_value=90)
+    longitud = CoordenadaField(min_value=-180, max_value=180)
+    foto = serializers.FileField()
+
+    def validate_foto(self, foto):
+        return validar_foto(foto)
+
+
+class IncidenteComunitarioSerializer(serializers.ModelSerializer):
+    id_categoria = serializers.IntegerField(source="categoria_id", read_only=True)
 
     class Meta:
         model = Incidente
-        fields = ("id_incidente", "id_categoria", "descripcion", "fecha_hora")
-        read_only_fields = ("fecha_hora",)
-
-    def create(self, validated_data):
-        id_incidente = validated_data.pop("id_incidente")
-        incidente, creado = Incidente.objects.get_or_create(
-            pk=id_incidente,
-            defaults=validated_data,
+        fields = (
+            "id_incidente",
+            "id_categoria",
+            "fecha_hora",
+            "gravedad",
+            "afecta_vulnerables",
+            "estado",
         )
-        if not creado:
-            raise UUIDIncidenteEnUso()
-        return incidente
+        read_only_fields = fields
+
+
+class IncidentePropioSerializer(IncidenteComunitarioSerializer):
+    latitud = serializers.FloatField(
+        source="ubicacion.y", read_only=True, allow_null=True,
+    )
+    longitud = serializers.FloatField(
+        source="ubicacion.x", read_only=True, allow_null=True,
+    )
+    tiene_foto = serializers.SerializerMethodField()
+
+    class Meta(IncidenteComunitarioSerializer.Meta):
+        fields = (
+            *IncidenteComunitarioSerializer.Meta.fields,
+            "descripcion",
+            "latitud",
+            "longitud",
+            "tiene_foto",
+        )
+        read_only_fields = fields
+
+    def get_tiene_foto(self, incidente):
+        return bool(incidente.foto_ruta)
+
+
+class IncidenteFiltrosSerializer(serializers.Serializer):
+    id_categoria = serializers.IntegerField(
+        source="categoria_id", min_value=1, max_value=2_147_483_647, required=False
+    )
+    gravedad = serializers.ChoiceField(
+        choices=Incidente.Gravedad.choices, required=False,
+    )
+    estado = serializers.ChoiceField(choices=Incidente.Estado.choices, required=False)

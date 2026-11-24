@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.gis",
 
     "rest_framework",
 
@@ -104,7 +105,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 # Base de datos MySQL 8.4
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.mysql",
+        "ENGINE": "django.contrib.gis.db.backends.mysql",
         "NAME": os.getenv("DB_NAME", "cadeate"),
         "USER": os.getenv("DB_USER", "cadeate_app"),
         "PASSWORD": os.getenv("DB_PASSWORD", ""),
@@ -160,6 +161,7 @@ USE_TZ = True
 STATIC_URL = "static/"
 
 MEDIA_URL = "/media/"
+FILE_UPLOAD_PERMISSIONS = 0o600
 
 MEDIA_ROOT = Path(
     os.getenv("MEDIA_ROOT", str(BASE_DIR / "media"))
