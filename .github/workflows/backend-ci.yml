@@ -35,12 +35,13 @@ jobs:
     # MySQL para los tests (Django crea y borra "test_<DB_NAME>" = test_cadeate)
     services:
       mysql:
-        image: mysql:8.0 # usar la misma serie que en producción
+        image: mysql:8.4 # versión mínima para Django 6.1
         env:
           MYSQL_ROOT_PASSWORD: root
+          MYSQL_ROOT_HOST: "%"
           MYSQL_DATABASE: cadeate
         ports:
-          - 3306:3306
+          - 3306/tcp
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot"
           --health-interval=10s
@@ -57,7 +58,7 @@ jobs:
       DB_USER: root
       DB_PASSWORD: root
       DB_HOST: 127.0.0.1 # no usar "localhost": el cliente MySQL intentaría un socket
-      DB_PORT: "3306"
+      DB_PORT: ${{ job.services.mysql.ports[3306] }}
       MEDIA_ROOT: /tmp/media
       CODIGO_COMUNA: codigo-ci
 
@@ -76,8 +77,6 @@ jobs:
       # Quitar lo que no aplique si cambian de driver o descartan GeoDjango.
       - name: Install system libraries
         run: |
-          sudo systemctl stop mysql || true
-          sudo apt-get purge -y 'mysql-server*' 'mysql-client*' || true
           sudo apt-get update
           sudo apt-get install -y gdal-bin libgdal-dev libgeos-dev libmysqlclient-dev pkg-config
 
@@ -91,15 +90,12 @@ jobs:
         run: ruff check .
 
       - name: Django checks
-        working-directory: backend-api/backend_api
         run: python manage.py check
 
       - name: Verificar migraciones pendientes
-        working-directory: backend-api/backend_api
         run: python manage.py makemigrations --check --dry-run
 
       - name: Run tests
-        working-directory: backend-api/backend_api
         run: python manage.py test
 
   build:
