@@ -139,7 +139,7 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `POST` | `/api/auth/login/` | Identificación y emisión de token de sesión. | Público |
 | ✅ Implementado | `GET` | `/api/auth/sesion/` | Confirma la validez de la sesión sin devolver datos personales. | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/auth/perfil/` | Perfil y rol del usuario autenticado. | Autenticado |
-| 🔲 Pendiente | `GET` | `/api/categorias/` | Lista de categorías de incidente. | Autenticado |
+| ✅ Implementado | `GET` | `/api/categorias/` | Lista de categorías de incidente. | Autenticado |
 | 🔲 Pendiente | `POST` | `/api/incidentes/` | Crea un incidente (idempotente por UUID; datos y foto en `multipart`). | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/incidentes/` | Lista incidentes según rol y filtros (por ejemplo, estado). | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/incidentes/{uuid}/` | Detalle de un incidente. | Autenticado |
@@ -205,6 +205,13 @@ autenticarse de nuevo con una cuenta habilitada.
 Las solicitudes incompletas devuelven `400` y las credenciales o sesiones
 inválidas devuelven `401`. El login limita solicitudes por IP a 10 por minuto
 por proceso con la caché local predeterminada y devuelve `429` al exceder el límite.
+
+### Catálogo de categorías (05-006)
+
+`GET /api/categorias/` acepta sesiones de Ciudadano, Comité y Administrador.
+Envía `Authorization: Bearer <token>`. La API devuelve `200` con un arreglo
+ordenado por nombre. Cada elemento incluye `id_categoria`, `nombre` y
+`descripcion`, que puede ser `null`. Una sesión ausente o inválida devuelve `401`.
 
 ## 3. Estructura del módulo
 
@@ -315,11 +322,7 @@ backend-api/
    python manage.py migrate
    ```
 
-9. **Carga los datos iniciales.** Deben incluir los tres roles (`Ciudadano`, `Comité`, `Administrador`) y las categorías de incidente (por ejemplo, Inundación, Deslizamiento, Colapso de vía). Se propone hacerlo con una *migración de datos* o *fixtures* versionadas:
-
-   ```bash
-   python manage.py loaddata roles categorias
-   ```
+9. **Comprueba los datos iniciales.** Las migraciones cargan los tres roles y las categorías Inundación, Deslizamiento y Colapso de vía.
 
 10. **Crea el primer usuario Administrador** (ver [pendientes](#8-pendientes-de-definir)). Se propone un comando de gestión del proyecto que cree un usuario con rol Administrador:
 
@@ -336,7 +339,7 @@ backend-api/
 
     El servidor queda disponible en `http://localhost:8000`. Agrega `10.0.2.2` (emulador) y la IP de tu computadora (teléfono físico) a `DJANGO_ALLOWED_HOSTS`.
 
-12. **Verifica que responde.** Consulta `/api/categorias/` con `curl` o tu cliente HTTP y revisa que no haya errores de conexión a la base de datos.
+12. **Verifica que responde.** Inicia sesión y consulta `/api/categorias/` con el token Bearer. La respuesta incluye el catálogo inicial instalado por las migraciones.
 
 13. **Conecta la app móvil.** Apunta `API_BASE_URL` de [`mobile-android`](../mobile-android/README.md) a este servidor (`http://10.0.2.2:8000/api/` desde el emulador).
 
