@@ -29,6 +29,7 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 ### Añadido
 
 - **backend:** catálogo inicial y listado autenticado de categorías de incidentes con `GET /api/categorias/` (05-006, RN-09).
+- **backend:** consulta del perfil y rol propios con `GET /api/auth/perfil/` (05-005).
 - **backend:** inicio de sesión con teléfono y código de comuna, emisión de token Bearer y verificación de sesión (05-004).
 - **docs:** Ficha Técnica del Sistema, versión 0.1, como documento de referencia del proyecto (alcance, requerimientos, casos de uso, reglas de negocio, arquitectura, tecnologías y modelo de seguridad).
 - **repo:** estructura de monorepo con `mobile-android/` (frontend) y `backend-api/` (backend).

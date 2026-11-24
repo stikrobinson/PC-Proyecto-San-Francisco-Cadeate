@@ -10,7 +10,11 @@ from .authentication import (
     emitir_sesion,
 )
 from .models import Usuario
-from .serializers import InicioSesionSerializer, UsuarioRegistroSerializer
+from .serializers import (
+    InicioSesionSerializer,
+    UsuarioPerfilSerializer,
+    UsuarioRegistroSerializer,
+)
 
 
 class UsuarioRegistroView(generics.CreateAPIView):
@@ -44,3 +48,15 @@ class InicioSesionView(APIView):
 class SesionView(APIView):
     def get(self, request):
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class UsuarioPerfilView(generics.RetrieveAPIView):
+    serializer_class = UsuarioPerfilSerializer
+
+    def get_object(self):
+        return self.request.user
+
+    def retrieve(self, request, *args, **kwargs):
+        respuesta = super().retrieve(request, *args, **kwargs)
+        respuesta["Cache-Control"] = "no-store"
+        return respuesta
