@@ -28,9 +28,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH"
 
-# Librería de ejecución de MySQL (sin compiladores). Quitar si usan PyMySQL.
+# Librerías nativas para los campos espaciales de GeoDjango.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-        libmariadb3 \
+        libgdal-dev libgeos-c1v5 \
     && rm -rf /var/lib/apt/lists/*
 
 # Usuario sin privilegios: el contenedor no corre como root
@@ -39,6 +39,7 @@ RUN useradd --create-home --uid 1000 appuser
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY --chown=appuser:appuser . .
+RUN mkdir -p /app/media && chown appuser /app/media
 
 # Si usan archivos estáticos (admin de Django, DRF), descomenta:
 # RUN python manage.py collectstatic --noinput
@@ -46,6 +47,5 @@ COPY --chown=appuser:appuser . .
 USER appuser
 EXPOSE 8000
 
-# CAMBIAR "nombre_proyecto" por la carpeta que contiene wsgi.py
 # (gunicorn debe estar en requirements.txt)
-CMD ["gunicorn", "nombre_proyecto.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3"]

@@ -1,0 +1,72 @@
+import logging
+from uuid import uuid4
+
+from django.contrib.gis.geos import Point
+from django.db import IntegrityError, transaction
+from rest_framework import serializers, status
+from rest_framework.exceptions import APIException, AuthenticationFailed
+
+from apps.usuarios.models import Usuario
+
+from .models import CategoriaIncidente, Incidente
+
+logger = logging.getLogger(__name__)
+
+
+class UUIDIncidenteEnUso(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "Ya existe un incidente con ese UUID."
+    default_code = "uuid_incidente_en_uso"
+
+
+def registrar_incidente(
+    *, id_incidente, creador, categoria, latitud, longitud, foto, **datos
+):
+    archivo, extension = foto
+    foto_guardada = None
+    try:
+        with transaction.atomic():
+            cuenta_activa = Usuario.objects.select_for_update().filter(
+                pk=creador.pk, is_active=True
+            )
+            if not cuenta_activa.exists():
+                raise AuthenticationFailed(
+                    "La cuenta de la sesión ya no está disponible."
+                )
+
+            # MySQL representa el antimeridiano en el intervalo (-180, 180].
+            punto = Point(180.0 if longitud == -180 else longitud, latitud, srid=4326)
+            incidente, creado = Incidente.objects.get_or_create(
+                pk=id_incidente,
+                defaults={
+                    **datos,
+                    "creador": creador,
+                    "categoria": categoria,
+                    "ubicacion": punto,
+                },
+            )
+            if incidente.creador_id != creador.pk:
+                raise UUIDIncidenteEnUso()
+
+            if creado:
+                foto_guardada = incidente.foto_ruta
+                foto_guardada.save(f"{uuid4().hex}.{extension}", archivo, save=False)
+                incidente.save(update_fields=["foto_ruta"])
+                incidente.refresh_from_db(fields=["ubicacion"])
+
+            return incidente, creado
+    except Exception as error:
+        if foto_guardada and foto_guardada.name:
+            try:
+                foto_guardada.delete(save=False)
+            except OSError:
+                logger.exception(
+                    "No se pudo retirar la fotografía del reporte revertido."
+                )
+        if isinstance(error, IntegrityError) and not CategoriaIncidente.objects.filter(
+            pk=categoria.pk
+        ).exists():
+            raise serializers.ValidationError(
+                {"id_categoria": "La categoría ya no está disponible."}
+            ) from error
+        raise
