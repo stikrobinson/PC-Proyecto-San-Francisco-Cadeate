@@ -54,6 +54,7 @@ INSTALLED_APPS = [
     "rest_framework",
 
     "apps.usuarios.apps.UsuariosConfig",
+    "apps.incidentes.apps.IncidentesConfig",
 ]
 
 
