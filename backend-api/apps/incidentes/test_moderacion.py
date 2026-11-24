@@ -35,6 +35,7 @@ class ModeracionTests(APITestCase):
             descripcion="Detalle privado del incidente.",
         )
         cls.detalle = reverse("incidentes:detalle", args=[cls.incidente.pk])
+        cls.validacion = reverse("incidentes:validacion", args=[cls.incidente.pk])
 
     def autenticar(self, usuario):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {emitir_sesion(usuario)}")
@@ -121,3 +122,36 @@ class ModeracionTests(APITestCase):
         self.assertIsNotNone(pagina["next"])
         segunda = self.client.get(url, {"page_size": 1, "page": 2}).data
         self.assertEqual(segunda["results"][0]["id_incidente"], str(self.incidente.pk))
+
+
+    def moderar(self, **datos):
+        return self.client.patch(self.validacion, datos, format="json")
+
+    def test_solo_el_comite_puede_validar_o_rechazar(self):
+        datos = {"estado": Incidente.Estado.VALIDADO}
+        self.assertEqual(self.moderar(**datos).status_code, 401)
+        for usuario in (self.creador, self.admin):
+            with self.subTest(rol=usuario.rol.nombre_rol):
+                self.autenticar(usuario)
+                self.assertEqual(self.moderar(**datos).status_code, 403)
+        self.incidente.refresh_from_db()
+        self.assertEqual(self.incidente.estado, Incidente.Estado.RECIBIDO)
+
+    def test_valida_un_incidente_recibido_y_bloquea_la_decision_opuesta(self):
+        self.autenticar(self.comite)
+        respuesta = self.moderar(estado=Incidente.Estado.VALIDADO)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.data["estado"], Incidente.Estado.VALIDADO)
+        self.incidente.refresh_from_db()
+        self.assertEqual(self.incidente.estado, Incidente.Estado.VALIDADO)
+        respuesta = self.moderar(estado=Incidente.Estado.RECHAZADO)
+        self.assertEqual(respuesta.status_code, 409)
+
+    def test_rechaza_un_incidente_recibido(self):
+        self.autenticar(self.comite)
+        respuesta = self.moderar(estado=Incidente.Estado.RECHAZADO)
+        self.assertEqual(respuesta.status_code, 200)
+        self.incidente.refresh_from_db()
+        self.assertEqual(self.incidente.estado, Incidente.Estado.RECHAZADO)
+        respuesta = self.moderar(estado=Incidente.Estado.VALIDADO)
+        self.assertEqual(respuesta.status_code, 409)

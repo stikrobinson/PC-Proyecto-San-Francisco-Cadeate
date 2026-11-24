@@ -3,7 +3,7 @@ from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.pagination import PageNumberPagination
-from rest_framework.parsers import MultiPartParser
+from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -16,9 +16,10 @@ from .serializers import (
     IncidenteDetalleComunitarioSerializer,
     IncidenteDetallePrivadoSerializer,
     IncidenteFiltrosSerializer,
+    IncidenteModeracionSerializer,
     IncidentePropioSerializer,
 )
-from .services import registrar_incidente
+from .services import moderar_incidente, registrar_incidente
 
 ESTADOS_COMUNITARIOS = (Incidente.Estado.VALIDADO, Incidente.Estado.ATENDIDO)
 
@@ -131,3 +132,19 @@ class IncidentePendienteListaView(generics.ListAPIView):
         .select_related("categoria")
         .defer("ubicacion", "foto_ruta", "descripcion")
     )
+
+
+class IncidenteModeracionView(APIView):
+    permission_classes = [EsComite]
+    parser_classes = [JSONParser]
+
+    def patch(self, request, id_incidente):
+        serializer = IncidenteModeracionSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        incidente = moderar_incidente(
+            id_incidente=id_incidente, actor=request.user, **serializer.validated_data,
+        )
+        return Response(
+            IncidenteDetallePrivadoSerializer(incidente).data,
+            headers={"Cache-Control": "private, no-store"},
+        )

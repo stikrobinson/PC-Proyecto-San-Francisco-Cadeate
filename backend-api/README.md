@@ -148,7 +148,7 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `GET` | `/api/incidentes/pendientes/` | Cola paginada de incidentes recibidos. | Comité |
 | ✅ Implementado | `GET` | `/api/incidentes/{uuid}/` | Detalle según la cuenta y el estado del incidente. | Autenticado |
 | ✅ Implementado | `GET` | `/api/incidentes/{uuid}/foto/` | Fotografía privada del incidente. | Creador o Comité |
-| 🔲 Pendiente | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza o prioriza; actualiza estado y gravedad. | Comité |
+| ✅ Implementado | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida o rechaza un reporte recibido. | Comité |
 | 🔲 Pendiente | `GET` | `/api/contenido-preventivo/` | Consulta de contenido preventivo. | Autenticado |
 | 🔲 Pendiente | `POST` / `PUT` / `DELETE` | `/api/contenido-preventivo/[{id}/]` | Gestión de contenido. | Administrador |
 
@@ -279,6 +279,14 @@ la cuenta, o una fotografía que ya no está disponible, devuelve `404`.
 `recibido`, del más reciente al más antiguo. Usa la misma paginación que los
 demás listados. Cada entrada incluye el UUID para consultar el detalle
 y la evidencia.
+
+### Decisión del Comité (05-018)
+
+Envía un `PATCH` con JSON a `/api/incidentes/{uuid}/validacion/` y un token del
+Comité. Usa `{"estado":"validado"}` o `{"estado":"rechazado"}` para decidir sobre
+un reporte `recibido`. La API devuelve `200` con el detalle actualizado. Si
+otra decisión ya cambió el estado, devuelve `409`. Repetir la misma decisión
+devuelve `200` con el estado actual.
 
 ## 3. Estructura del módulo
 

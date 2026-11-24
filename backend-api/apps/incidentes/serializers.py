@@ -117,3 +117,9 @@ class IncidenteDetallePrivadoSerializer(IncidentePropioSerializer):
         if incidente.foto_ruta:
             return reverse("incidentes:foto", kwargs={"id_incidente": incidente.pk})
         return None
+
+
+class IncidenteModeracionSerializer(serializers.Serializer):
+    estado = serializers.ChoiceField(
+        choices=(Incidente.Estado.VALIDADO, Incidente.Estado.RECHAZADO),
+    )

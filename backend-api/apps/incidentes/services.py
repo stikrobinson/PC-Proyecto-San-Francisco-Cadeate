@@ -3,12 +3,18 @@ from uuid import uuid4
 
 from django.contrib.gis.geos import Point
 from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
-from rest_framework.exceptions import APIException, AuthenticationFailed
+from rest_framework.exceptions import (
+    APIException,
+    AuthenticationFailed,
+    PermissionDenied,
+)
 
 from apps.usuarios.models import Usuario
 
 from .models import CategoriaIncidente, Incidente
+from .permissions import es_comite
 
 logger = logging.getLogger(__name__)
 
@@ -70,3 +76,30 @@ def registrar_incidente(
                 {"id_categoria": "La categoría ya no está disponible."}
             ) from error
         raise
+
+
+class TransicionIncidenteNoPermitida(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "El incidente no admite esa transición de estado."
+    default_code = "transicion_incidente_no_permitida"
+
+
+@transaction.atomic
+def moderar_incidente(*, id_incidente, actor, estado):
+    cuenta_habilitada = Usuario.objects.select_for_update().filter(
+        pk=actor.pk, rol_id=actor.rol_id, is_active=True,
+    )
+    if not es_comite(actor) or not cuenta_habilitada.exists():
+        raise PermissionDenied("Esta operación requiere el rol Comité.")
+
+    incidente = get_object_or_404(
+        Incidente.objects.select_for_update(), pk=id_incidente,
+    )
+    if incidente.estado == estado:
+        return incidente
+    if incidente.estado != Incidente.Estado.RECIBIDO:
+        raise TransicionIncidenteNoPermitida()
+
+    incidente.estado = estado
+    incidente.save(update_fields=["estado"])
+    return incidente
