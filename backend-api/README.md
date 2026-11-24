@@ -65,7 +65,7 @@ El ORM de Django parametriza las consultas, por lo que los datos del usuario no 
 - Se define un **modelo de usuario personalizado** (`AUTH_USER_MODEL`) desde la primera migración, con `telefono` como identificador único y `rol` como clave foránea. Cambiarlo después de migrar es muy costoso, por eso se decide al inicio.
 - El acceso es por **teléfono + código de comuna**, sin contraseña personal. El **código de comuna no es una contraseña**: solo valida pertenencia a la comunidad (5.6.1).
 - Cada usuario tiene **un único rol** (RN-05).
-- La **sesión persistente** se resuelve con la autenticación de DRF; el mecanismo exacto (token u otro) está en [pendientes](#8-pendientes-de-definir).
+- La **sesión persistente** usa un token Bearer firmado con vigencia de 30 días.
 
 ### 2.4 Autorización por rol en el backend
 
@@ -136,7 +136,8 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | Estado | Método | Ruta | Descripción | Acceso |
 |--------|--------|------|-------------|--------|
 | ✅ Implementado | `POST` | `/api/auth/registro/` | Registro con nombre, teléfono y código de comuna. | Público |
-| 🔲 Pendiente | `POST` | `/api/auth/login/` | Identificación con teléfono y código de comuna. | Público |
+| ✅ Implementado | `POST` | `/api/auth/login/` | Identificación y emisión de token de sesión. | Público |
+| ✅ Implementado | `GET` | `/api/auth/sesion/` | Confirma la validez de la sesión sin devolver datos personales. | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/auth/perfil/` | Perfil y rol del usuario autenticado. | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/categorias/` | Lista de categorías de incidente. | Autenticado |
 | 🔲 Pendiente | `POST` | `/api/incidentes/` | Crea un incidente (idempotente por UUID; datos y foto en `multipart`). | Autenticado |
@@ -187,6 +188,23 @@ Registra un nuevo usuario con rol **Ciudadano** por defecto. No requiere autenti
 | `400 Bad Request` | Falta un campo obligatorio o el teléfono ya existe. | `{"telefono": ["Ya existe usuario con este Teléfono."]}` |
 
 ---
+
+### Sesión de la API (05-004)
+
+Envía `telefono` y `codigo_comuna` como JSON a `POST /api/auth/login/`.
+Las cuentas de Comité y Administrador requieren además `password`. La
+contraseña personal debe estar configurada en la cuenta antes del primer acceso
+con permisos elevados.
+
+El login devuelve `200` con `token` y `expires_in` (segundos). Usa
+`Authorization: Bearer <token>` en las llamadas autenticadas por HTTPS.
+`GET /api/auth/sesion/` devuelve `204` si el token es válido. Un token
+expirado, un cambio de contraseña o rol, o una cuenta desactivada requieren
+autenticarse de nuevo con una cuenta habilitada.
+
+Las solicitudes incompletas devuelven `400` y las credenciales o sesiones
+inválidas devuelven `401`. El login limita solicitudes por IP a 10 por minuto
+por proceso con la caché local predeterminada y devuelve `429` al exceder el límite.
 
 ## 3. Estructura del módulo
 
@@ -349,7 +367,7 @@ Nombres propuestos para `.env.example` (ajústalos si el equipo decide otros):
 | `DB_HOST` | Servidor de MySQL. | `localhost` |
 | `DB_PORT` | Puerto de MySQL. | `3306` |
 | `MEDIA_ROOT` | Carpeta donde se guardan las fotografías. | `./media` |
-| `CODIGO_COMUNA` | Código válido de la comuna para el registro (ver [pendientes](#8-pendientes-de-definir)). | `cambiar-esto` |
+| `CODIGO_COMUNA` | Código de comuna que se exige al iniciar sesión. | `cambiar-esto` |
 
 Estos mismos nombres se usan en el CI (con valores ficticios) y al ejecutar el contenedor Docker. Si `settings.py` empieza a exigir una variable nueva, agrégala a `.env.example` y también al bloque `env:` de `backend-ci.yml` (ver [8.1](#81-qué-ejecuta)).
 
