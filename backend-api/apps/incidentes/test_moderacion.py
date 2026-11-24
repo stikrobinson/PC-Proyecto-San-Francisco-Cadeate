@@ -1,0 +1,98 @@
+from io import BytesIO
+from tempfile import TemporaryDirectory
+from uuid import uuid4
+
+from django.core.files.base import ContentFile
+from django.test import override_settings
+from django.urls import reverse
+from PIL import Image
+from rest_framework import status
+from rest_framework.test import APITestCase
+
+from apps.usuarios.authentication import emitir_sesion
+from apps.usuarios.models import Rol, Usuario
+
+from .models import CategoriaIncidente, Incidente
+
+
+class ModeracionTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.creador, cls.vecino, cls.comite, cls.admin = [
+            Usuario.objects.create_user(
+                telefono=f"099100200{indice}",
+                nombre_completo=f"Persona {indice}",
+                codigo_comuna="COMUNA-PRUEBA",
+                rol=Rol.objects.get(nombre_rol=rol),
+            )
+            for indice, rol in enumerate(
+                (Rol.CIUDADANO, Rol.CIUDADANO, Rol.COMITE, Rol.ADMINISTRADOR)
+            )
+        ]
+        cls.categoria = CategoriaIncidente.objects.get(nombre="Inundación")
+        cls.incidente = Incidente.objects.create(
+            pk=uuid4(), creador=cls.creador, categoria=cls.categoria,
+            descripcion="Detalle privado del incidente.",
+        )
+        cls.detalle = reverse("incidentes:detalle", args=[cls.incidente.pk])
+
+    def autenticar(self, usuario):
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {emitir_sesion(usuario)}")
+
+    def test_detalle_segun_estado_y_cuenta(self):
+        self.assertEqual(self.client.get(self.detalle).status_code, 401)
+
+        for usuario in (self.vecino, self.admin):
+            with self.subTest(rol=usuario.rol.nombre_rol):
+                self.autenticar(usuario)
+                self.assertEqual(self.client.get(self.detalle).status_code, 404)
+
+        for usuario in (self.creador, self.comite):
+            with self.subTest(id_usuario=usuario.pk):
+                self.autenticar(usuario)
+                respuesta = self.client.get(self.detalle)
+                self.assertEqual(respuesta.status_code, 200)
+                self.assertEqual(
+                    respuesta.data["descripcion"], self.incidente.descripcion
+                )
+                self.assertIsNone(respuesta.data["foto_url"])
+                self.assertNotIn("id_creador", respuesta.data)
+
+        Incidente.objects.filter(pk=self.incidente.pk).update(
+            estado=Incidente.Estado.VALIDADO,
+        )
+        self.autenticar(self.vecino)
+        respuesta = self.client.get(self.detalle)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.data["categoria_nombre"], self.categoria.nombre)
+        campos_privados = {"id_creador", "latitud", "longitud", "descripcion"}
+        campos_privados.add("foto_url")
+        self.assertFalse(campos_privados & respuesta.data.keys())
+
+    def test_foto_solo_para_creador_y_comite(self):
+        media = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=media))
+        foto = BytesIO()
+        Image.new("RGB", (4, 4)).save(foto, format="PNG")
+        self.incidente.foto_ruta.save("evidencia.png", ContentFile(foto.getvalue()))
+        url = reverse("incidentes:foto", args=[self.incidente.pk])
+
+        for usuario in (self.creador, self.comite):
+            with self.subTest(id_usuario=usuario.pk):
+                self.autenticar(usuario)
+                self.assertEqual(self.client.get(self.detalle).data["foto_url"], url)
+                respuesta = self.client.get(url)
+                self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+                self.assertEqual(respuesta["Content-Type"], "image/png")
+                self.assertEqual(respuesta["Cache-Control"], "private, no-store")
+                self.assertEqual(b"".join(respuesta.streaming_content), foto.getvalue())
+                self.assertTrue(respuesta.closed)
+
+        for usuario in (self.vecino, self.admin):
+            with self.subTest(rol=usuario.rol.nombre_rol):
+                self.autenticar(usuario)
+                self.assertEqual(self.client.get(url).status_code, 404)
+
+        self.autenticar(self.creador)
+        self.incidente.foto_ruta.storage.delete(self.incidente.foto_ruta.name)
+        self.assertEqual(self.client.get(url).status_code, 404)

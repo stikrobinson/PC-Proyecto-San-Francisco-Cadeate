@@ -1,17 +1,26 @@
+from django.db.models import Q
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
+from rest_framework.views import APIView
 
 from .models import CategoriaIncidente, Incidente
+from .permissions import es_comite
 from .serializers import (
     CategoriaIncidenteSerializer,
     IncidenteComunitarioSerializer,
     IncidenteCreacionSerializer,
+    IncidenteDetalleComunitarioSerializer,
+    IncidenteDetallePrivadoSerializer,
     IncidenteFiltrosSerializer,
     IncidentePropioSerializer,
 )
 from .services import registrar_incidente
+
+ESTADOS_COMUNITARIOS = (Incidente.Estado.VALIDADO, Incidente.Estado.ATENDIDO)
 
 
 class CategoriaIncidenteListaView(generics.ListAPIView):
@@ -47,7 +56,7 @@ class IncidenteComunidadView(generics.ListCreateAPIView):
         filtros = IncidenteFiltrosSerializer(data=self.request.query_params)
         filtros.is_valid(raise_exception=True)
         return Incidente.objects.filter(
-            estado__in=(Incidente.Estado.VALIDADO, Incidente.Estado.ATENDIDO),
+            estado__in=ESTADOS_COMUNITARIOS,
             **filtros.validated_data,
         ).defer("ubicacion", "foto_ruta", "descripcion")
 
@@ -60,4 +69,54 @@ class IncidenteComunidadView(generics.ListCreateAPIView):
         return Response(
             IncidentePropioSerializer(incidente).data,
             status=status.HTTP_201_CREATED if creado else status.HTTP_200_OK,
+        )
+
+
+class IncidenteDetalleView(generics.RetrieveAPIView):
+    lookup_field = "id_incidente"
+    serializer_class = IncidenteDetalleComunitarioSerializer
+
+    def get_queryset(self):
+        incidentes = Incidente.objects.select_related("categoria")
+        usuario = self.request.user
+        if es_comite(usuario):
+            return incidentes
+        return incidentes.filter(
+            Q(creador=usuario) | Q(estado__in=ESTADOS_COMUNITARIOS)
+        )
+
+    def retrieve(self, request, *args, **kwargs):
+        incidente = self.get_object()
+        if es_comite(request.user) or incidente.creador_id == request.user.pk:
+            serializer = IncidenteDetallePrivadoSerializer(incidente)
+        else:
+            serializer = self.get_serializer(incidente)
+        return Response(serializer.data, headers={"Cache-Control": "private, no-store"})
+
+
+class IncidenteFotoView(APIView):
+    def get(self, request, id_incidente):
+        incidentes = Incidente.objects.only("foto_ruta")
+        if not es_comite(request.user):
+            incidentes = incidentes.filter(creador=request.user)
+        incidente = get_object_or_404(incidentes, pk=id_incidente)
+        foto = incidente.foto_ruta
+        if not foto:
+            raise Http404
+
+        extension = foto.name.rsplit(".", 1)[-1]
+        tipo = {"jpg": "image/jpeg", "png": "image/png"}.get(extension)
+        if tipo is None:
+            raise Http404
+
+        try:
+            archivo = foto.storage.open(foto.name, "rb")
+        except FileNotFoundError as error:
+            raise Http404 from error
+
+        return FileResponse(
+            archivo,
+            content_type=tipo,
+            filename=f"incidente-{incidente.pk}.{extension}",
+            headers={"Cache-Control": "private, no-store"},
         )

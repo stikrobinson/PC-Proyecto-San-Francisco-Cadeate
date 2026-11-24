@@ -145,7 +145,8 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `POST` | `/api/incidentes/` | Recibe un reporte con el UUID de la app, GPS y fotografía. | Autenticado |
 | ✅ Implementado | `GET` | `/api/incidentes/` | Lista comunitaria de incidentes validados y atendidos. | Autenticado |
 | ✅ Implementado | `GET` | `/api/incidentes/mios/` | Lista paginada de reportes propios en cualquier estado. | Autenticado |
-| 🔲 Pendiente | `GET` | `/api/incidentes/{uuid}/` | Detalle de un incidente. | Autenticado |
+| ✅ Implementado | `GET` | `/api/incidentes/{uuid}/` | Detalle según la cuenta y el estado del incidente. | Autenticado |
+| ✅ Implementado | `GET` | `/api/incidentes/{uuid}/foto/` | Fotografía privada del incidente. | Creador o Comité |
 | 🔲 Pendiente | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza o prioriza; actualiza estado y gravedad. | Comité |
 | 🔲 Pendiente | `GET` | `/api/contenido-preventivo/` | Consulta de contenido preventivo. | Autenticado |
 | 🔲 Pendiente | `POST` / `PUT` / `DELETE` | `/api/contenido-preventivo/[{id}/]` | Gestión de contenido. | Administrador |
@@ -258,6 +259,18 @@ estado. Las consultas comunitarias admiten filtros por `id_categoria`,
 Ambos listados devuelven `count`, `next`, `previous` y `results`, del más
 reciente al más antiguo. Usa `page` y `page_size`. El tamaño predeterminado
 es 20 y el máximo es 100.
+
+### Detalle y evidencia de incidentes (05-016)
+
+El creador y el Comité pueden consultar el detalle en cualquier estado. Reciben
+la descripción, las coordenadas y `foto_url` si hay evidencia. Los demás
+usuarios autenticados pueden consultar el detalle de incidentes validados o
+atendidos y reciben el resumen con el nombre de la categoría. Las respuestas
+omiten identidad y contacto del reportante.
+
+Envía el mismo token Bearer a `foto_url` para obtener el JPEG o PNG. El acceso a
+la foto se comprueba en cada solicitud. Un incidente fuera de la visibilidad de
+la cuenta, o una fotografía que ya no está disponible, devuelve `404`.
 
 ## 3. Estructura del módulo
 
