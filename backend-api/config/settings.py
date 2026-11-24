@@ -57,6 +57,17 @@ INSTALLED_APPS = [
 ]
 
 
+CODIGO_COMUNA = os.getenv("CODIGO_COMUNA", "")
+
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "apps.usuarios.authentication.AutenticacionSesion",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_THROTTLE_RATES": {"inicio_sesion": "10/min"},
+}
+
+
 # Middleware
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

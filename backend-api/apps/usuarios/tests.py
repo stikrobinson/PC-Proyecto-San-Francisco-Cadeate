@@ -1,3 +1,7 @@
+from unittest.mock import patch
+
+from django.core.cache import cache
+from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -129,4 +133,107 @@ class UsuarioRegistroTests(APITestCase):
             Usuario.objects.filter(
                 telefono="0991234567"
             ).exists()
+        )
+
+
+@override_settings(CODIGO_COMUNA="COMUNA-PRUEBA")
+class SesionTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuario = Usuario.objects.create_user(
+            telefono="0991234567",
+            nombre_completo="María González",
+            codigo_comuna="COMUNA-PRUEBA",
+        )
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.login = reverse("usuarios:login")
+        self.sesion = reverse("usuarios:sesion")
+        self.datos = {
+            "telefono": self.usuario.telefono,
+            "codigo_comuna": "COMUNA-PRUEBA",
+        }
+
+    def iniciar_sesion(self, **datos):
+        return self.client.post(self.login, {**self.datos, **datos}, format="json")
+
+    def autenticar(self):
+        respuesta = self.iniciar_sesion()
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        self.assertEqual(respuesta["Cache-Control"], "no-store")
+        self.assertEqual(respuesta.data["expires_in"], 2592000)
+        self.assertEqual(set(respuesta.data), {"token", "expires_in"})
+        token = respuesta.data["token"]
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+        return token
+
+    def test_emite_y_valida_la_sesion(self):
+        self.autenticar()
+        self.assertEqual(
+            self.client.get(self.sesion).status_code, status.HTTP_204_NO_CONTENT,
+        )
+
+    def test_rechaza_sesion_ausente_y_token_alterado(self):
+        self.assertEqual(
+            self.client.get(self.sesion).status_code, status.HTTP_401_UNAUTHORIZED,
+        )
+        token = self.autenticar()
+        self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}alterado")
+        self.assertEqual(
+            self.client.get(self.sesion).status_code, status.HTTP_401_UNAUTHORIZED,
+        )
+
+    def test_rechaza_sesion_expirada(self):
+        self.autenticar()
+        with patch("apps.usuarios.authentication.SESION_DURACION_SEGUNDOS", -1):
+            respuesta = self.client.get(self.sesion)
+        self.assertEqual(respuesta.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_rechaza_codigo_incorrecto_y_telefono_desconocido(self):
+        for datos in ({"codigo_comuna": "INCORRECTO"}, {"telefono": "0990000000"}):
+            with self.subTest(datos=datos):
+                respuesta = self.iniciar_sesion(**datos)
+                self.assertEqual(respuesta.status_code, status.HTTP_401_UNAUTHORIZED)
+                self.assertEqual(
+                    respuesta.data["detail"], "Las credenciales son inválidas.",
+                )
+
+    @override_settings(CODIGO_COMUNA="")
+    def test_rechaza_login_sin_codigo_configurado(self):
+        self.assertEqual(
+            self.iniciar_sesion().status_code, status.HTTP_401_UNAUTHORIZED,
+        )
+
+    def test_rechaza_acceso_de_usuario_desactivado(self):
+        self.autenticar()
+        Usuario.objects.filter(pk=self.usuario.pk).update(is_active=False)
+        self.assertEqual(
+            self.client.get(self.sesion).status_code, status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            self.iniciar_sesion().status_code, status.HTTP_401_UNAUTHORIZED,
+        )
+
+    def test_cambio_de_rol_invalida_sesion_y_exige_contrasena_personal(self):
+        self.autenticar()
+        self.usuario.rol = Rol.objects.get(nombre_rol=Rol.COMITE)
+        self.usuario.set_password("clave-personal-de-prueba")
+        self.usuario.save()
+        self.assertEqual(
+            self.client.get(self.sesion).status_code, status.HTTP_401_UNAUTHORIZED,
+        )
+        self.assertEqual(
+            self.iniciar_sesion().status_code, status.HTTP_401_UNAUTHORIZED,
+        )
+        respuesta = self.iniciar_sesion(password="clave-personal-de-prueba")
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+
+    def test_limita_intentos_de_login(self):
+        for _ in range(10):
+            respuesta = self.iniciar_sesion(codigo_comuna="INCORRECTO")
+            self.assertEqual(respuesta.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertEqual(
+            self.iniciar_sesion().status_code, status.HTTP_429_TOO_MANY_REQUESTS,
         )

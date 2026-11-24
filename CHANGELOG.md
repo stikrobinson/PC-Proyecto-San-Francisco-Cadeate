@@ -28,6 +28,7 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Añadido
 
+- **backend:** inicio de sesión con teléfono y código de comuna, emisión de token Bearer y verificación de sesión (05-004).
 - **docs:** Ficha Técnica del Sistema, versión 0.1, como documento de referencia del proyecto (alcance, requerimientos, casos de uso, reglas de negocio, arquitectura, tecnologías y modelo de seguridad).
 - **repo:** estructura de monorepo con `mobile-android/` (frontend) y `backend-api/` (backend).
 - **docs:** `README.md` raíz con la descripción del proyecto, arquitectura, convención de commits (Conventional Commits) y flujo de trabajo con GitHub Flow y Pull Requests.
