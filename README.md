@@ -374,7 +374,7 @@ La integración continua usa **GitHub Actions**. Los workflows están en `.githu
 
 | Archivo | Se ejecuta cuando | Qué hace |
 |---------|-------------------|----------|
-| `backend-ci.yml` | Todo PR hacia `main`; push a `main` que toque `backend-api/`; tags `backend-v*` | Ruff, `manage.py check`, verificación de migraciones y tests contra MySQL 8.0. Luego construye la imagen Docker; fuera de los PR la publica en GHCR. En tags crea el GitHub Release. |
+| `backend-ci.yml` | Todo PR hacia `main`; push a `main` que toque `backend-api/`; tags `backend-v*` | Ruff, `manage.py check`, verificación de migraciones y tests contra MySQL 8.4. Luego construye la imagen Docker; fuera de los PR la publica en GHCR. En tags crea el GitHub Release. |
 | `android-ci.yml` | Todo PR hacia `main`; push a `main` que toque `mobile-android/`; tags `android-v*` | Tests unitarios y Android Lint. En `main` y tags genera el AAB sin firmar como artefacto. En tags crea el GitHub Release. |
 | `security.yml` | Push y PR a `main`; además, cada lunes | Escaneo de secretos con Gitleaks y auditoría de dependencias del backend con `pip-audit`. |
 
