@@ -138,7 +138,7 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `POST` | `/api/auth/registro/` | Registro con nombre, teléfono y código de comuna. | Público |
 | ✅ Implementado | `POST` | `/api/auth/login/` | Identificación y emisión de token de sesión. | Público |
 | ✅ Implementado | `GET` | `/api/auth/sesion/` | Confirma la validez de la sesión sin devolver datos personales. | Autenticado |
-| 🔲 Pendiente | `GET` | `/api/auth/perfil/` | Perfil y rol del usuario autenticado. | Autenticado |
+| ✅ Implementado | `GET` | `/api/auth/perfil/` | Perfil y rol del usuario autenticado. | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/categorias/` | Lista de categorías de incidente. | Autenticado |
 | 🔲 Pendiente | `POST` | `/api/incidentes/` | Crea un incidente (idempotente por UUID; datos y foto en `multipart`). | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/incidentes/` | Lista incidentes según rol y filtros (por ejemplo, estado). | Autenticado |
@@ -205,6 +205,23 @@ autenticarse de nuevo con una cuenta habilitada.
 Las solicitudes incompletas devuelven `400` y las credenciales o sesiones
 inválidas devuelven `401`. El login limita solicitudes por IP a 10 por minuto
 por proceso con la caché local predeterminada y devuelve `429` al exceder el límite.
+
+### Consulta del perfil (05-005)
+
+Envía `Authorization: Bearer <token>` a `GET /api/auth/perfil/`. Con una sesión
+válida devuelve `200` con el perfil de la cuenta autenticada. El campo `rol`
+contiene `Ciudadano`, `Comité` o `Administrador`.
+
+```json
+{
+  "id_usuario": 1,
+  "nombre_completo": "María González",
+  "telefono": "0991234567",
+  "rol": "Ciudadano"
+}
+```
+
+Una sesión ausente o inválida devuelve `401`.
 
 ## 3. Estructura del módulo
 
@@ -382,7 +399,7 @@ python manage.py makemigrations --check --dry-run    # falla si falta una migrac
 python manage.py test
 ```
 
-Ejecuta estos cuatro comandos antes de abrir un PR: son los mismos que corre el CI, contra un MySQL 8.0 (ver [sección 8](#8-integración-continua-docker-y-publicación)). El `makemigrations --check` falla cuando cambiaste un modelo y olvidaste comitear su migración.
+Ejecuta estos cuatro comandos antes de abrir un PR: son los mismos que corre el CI, contra un MySQL 8.4 (ver [sección 8](#8-integración-continua-docker-y-publicación)). El `makemigrations --check` falla cuando cambiaste un modelo y olvidaste comitear su migración.
 
 Casos que toda PR del backend debería cubrir cuando toque estas áreas:
 
@@ -404,13 +421,13 @@ El workflow [`backend-ci.yml`](../.github/workflows/backend-ci.yml) se ejecuta e
 
 | Job | Cuándo corre | Qué hace |
 |-----|--------------|----------|
-| `Backend: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `backend-api/` y tags `backend-v*` | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test`, contra un MySQL 8.0. |
+| `Backend: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `backend-api/` y tags `backend-v*` | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test`, contra un MySQL 8.4. |
 | `Backend: Docker build` | Igual que el anterior, si este pasó | Construye la imagen con el `Dockerfile`. En un PR solo la construye (valida que compile); en `main` y en tags la publica en GHCR. |
 | `GitHub Release (Backend)` | Solo tags `backend-vX.Y.Z` | Crea el GitHub Release con notas automáticas, a partir de los PR fusionados desde el tag del backend anterior. |
 
 Detalles del entorno de CI:
 
-- **MySQL:** servicio `mysql:8.0` con la base `cadeate`. Django crea y borra `test_cadeate`, igual que en local. `DB_HOST` es `127.0.0.1` y no `localhost`, porque con `localhost` el cliente MySQL intenta usar un socket de Unix.
+- **MySQL:** servicio `mysql:8.4` con la base `cadeate`. El runner asigna un puerto libre para el servicio. Django crea y borra `test_cadeate`, igual que en local. `DB_HOST` es `127.0.0.1` y no `localhost`, porque con `localhost` el cliente MySQL intenta usar un socket de Unix.
 - **Variables de entorno:** los mismos nombres de la [sección 6](#6-variables-de-entorno), con valores ficticios, en el bloque `env:` del job de pruebas. **Si `settings.py` exige una variable nueva, hay que agregarla también a `.env.example` y al `env:` de `backend-ci.yml`**; si no, los tests fallan en el CI aunque pasen en tu equipo.
 - **Librerías de sistema:** el CI instala `gdal-bin`, `libgdal-dev` y `libgeos-dev` (GeoDjango, igual que el paso 3 de la [guía local](#5-guía-paso-a-paso-del-entorno-local)) y `libmysqlclient-dev` (para compilar `mysqlclient`). Si el equipo elige `PyMySQL` o descarta GeoDjango, se quitan del workflow y del `Dockerfile`.
 - **Versión de Python:** debe ser **la misma** en tres lugares: `python-version` de `backend-ci.yml`, `PYTHON_VERSION` del `Dockerfile` y la sección 4 de este README. Si difieren, los tests pueden pasar con una versión mientras producción corre otra.
