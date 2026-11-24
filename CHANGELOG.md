@@ -28,6 +28,7 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Añadido
 
+- **backend:** último validador e historial de cambios de estado y gravedad registrados en la misma transacción (05-020, CU-03).
 - **backend:** ajuste de gravedad y transición a atendido desde la API del Comité (05-019, RF-08, RN-15 y RN-16).
 - **backend:** validación y rechazo de incidentes recibidos por el Comité (05-018, CU-03, RN-15).
 - **backend:** cola paginada de incidentes recibidos para el Comité (05-017, CU-03).

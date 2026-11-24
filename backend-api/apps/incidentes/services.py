@@ -13,7 +13,7 @@ from rest_framework.exceptions import (
 
 from apps.usuarios.models import Usuario
 
-from .models import CategoriaIncidente, Incidente
+from .models import CategoriaIncidente, Incidente, IncidenteAuditoria
 from .permissions import es_comite
 
 logger = logging.getLogger(__name__)
@@ -117,7 +117,18 @@ def moderar_incidente(*, id_incidente, actor, estado=None, gravedad=None):
             "La gravedad solo se puede ajustar en reportes recibidos o validados."
         )
 
+    estado_anterior = incidente.estado
+    gravedad_anterior = incidente.gravedad
     for campo, valor in cambios.items():
         setattr(incidente, campo, valor)
-    incidente.save(update_fields=cambios)
+    incidente.validador = actor
+    incidente.save(update_fields=[*cambios, "validador"])
+    IncidenteAuditoria.objects.create(
+        incidente=incidente,
+        actor=actor,
+        estado_anterior=estado_anterior,
+        estado_nuevo=incidente.estado,
+        gravedad_anterior=gravedad_anterior,
+        gravedad_nueva=incidente.gravedad,
+    )
     return incidente

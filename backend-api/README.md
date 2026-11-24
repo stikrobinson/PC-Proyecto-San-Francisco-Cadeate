@@ -280,7 +280,7 @@ la cuenta, o una fotografía que ya no está disponible, devuelve `404`.
 demás listados. Cada entrada incluye el UUID para consultar el detalle
 y la evidencia.
 
-### Moderación del Comité (05-018 y 05-019)
+### Moderación del Comité (05-018 a 05-020)
 
 Envía un `PATCH` con JSON a `/api/incidentes/{uuid}/validacion/` y un token del
 Comité. Incluye `estado`, `gravedad` o ambos. Por ejemplo,
@@ -297,6 +297,12 @@ La gravedad admite `Bajo`, `Medio` y `Alto`. La API devuelve `200` con el
 detalle actualizado o con el estado actual si el cambio solicitado ya está
 aplicado. Una transición no permitida devuelve `409`. Un cuerpo sin campos
 de moderación o con un valor fuera de las opciones devuelve `400`.
+
+Cada cambio efectivo guarda el último validador en el incidente y agrega
+una entrada de auditoría con la cuenta del Comité, fecha y valores anteriores
+y nuevos de estado y gravedad. El cambio y el historial se guardan juntos.
+Las respuestas de la API omiten la identidad del validador y los reintentos
+sin cambios no agregan otra entrada.
 
 ## 3. Estructura del módulo
 

@@ -1,5 +1,6 @@
 from io import BytesIO
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 from uuid import uuid4
 
 from django.core.files.base import ContentFile
@@ -12,7 +13,7 @@ from rest_framework.test import APITestCase
 from apps.usuarios.authentication import emitir_sesion
 from apps.usuarios.models import Rol, Usuario
 
-from .models import CategoriaIncidente, Incidente
+from .models import CategoriaIncidente, Incidente, IncidenteAuditoria
 
 
 class ModeracionTests(APITestCase):
@@ -187,3 +188,77 @@ class ModeracionTests(APITestCase):
         self.autenticar(self.comite)
         self.assertEqual(self.moderar().status_code, 400)
         self.assertEqual(self.moderar(gravedad="Crítico").status_code, 400)
+
+
+    def test_audita_cada_cambio_real_con_el_actor_de_la_sesion(self):
+        otro_comite = Usuario.objects.create_user(
+            telefono="0991002004",
+            nombre_completo="Otra persona del Comité",
+            codigo_comuna="COMUNA-PRUEBA",
+            rol=self.comite.rol,
+        )
+        self.autenticar(self.comite)
+        respuesta = self.moderar(
+            estado=Incidente.Estado.VALIDADO,
+            gravedad=Incidente.Gravedad.ALTO,
+            id_validador=self.admin.pk,
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertNotIn("id_validador", respuesta.data)
+        self.incidente.refresh_from_db()
+        self.assertEqual(self.incidente.validador, self.comite)
+
+        self.autenticar(otro_comite)
+        respuesta = self.moderar(estado=Incidente.Estado.VALIDADO)
+        self.assertEqual(respuesta.status_code, 200)
+        self.incidente.refresh_from_db()
+        self.assertEqual(self.incidente.validador, self.comite)
+        respuesta = self.moderar(estado=Incidente.Estado.ATENDIDO)
+        self.assertEqual(respuesta.status_code, 200)
+        self.incidente.refresh_from_db()
+        self.assertEqual(self.incidente.validador, otro_comite)
+
+        historial = list(self.incidente.auditoria.all())
+        self.assertEqual(len(historial), 2)
+        self.assertEqual(
+            (
+                historial[0].actor_id,
+                historial[0].estado_anterior,
+                historial[0].estado_nuevo,
+                historial[0].gravedad_anterior,
+                historial[0].gravedad_nueva,
+            ),
+            (self.comite.pk, "recibido", "validado", "Bajo", "Alto"),
+        )
+        self.assertIsNotNone(historial[0].fecha_hora)
+        self.assertEqual(
+            (
+                historial[1].actor_id,
+                historial[1].estado_anterior,
+                historial[1].estado_nuevo,
+                historial[1].gravedad_anterior,
+                historial[1].gravedad_nueva,
+            ),
+            (otro_comite.pk, "validado", "atendido", "Alto", "Alto"),
+        )
+
+    def test_error_de_auditoria_revierte_el_cambio_del_incidente(self):
+        self.autenticar(self.comite)
+        with (
+            patch.object(
+                IncidenteAuditoria.objects,
+                "create",
+                side_effect=RuntimeError("Fallo simulado de auditoría."),
+            ),
+            self.assertRaisesMessage(RuntimeError, "Fallo simulado"),
+        ):
+            self.moderar(
+                estado=Incidente.Estado.VALIDADO,
+                gravedad=Incidente.Gravedad.ALTO,
+            )
+
+        self.incidente.refresh_from_db()
+        self.assertEqual(self.incidente.estado, Incidente.Estado.RECIBIDO)
+        self.assertEqual(self.incidente.gravedad, Incidente.Gravedad.BAJO)
+        self.assertIsNone(self.incidente.validador)
+        self.assertFalse(self.incidente.auditoria.exists())
