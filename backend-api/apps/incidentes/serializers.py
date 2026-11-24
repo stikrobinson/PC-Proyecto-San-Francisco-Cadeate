@@ -121,5 +121,19 @@ class IncidenteDetallePrivadoSerializer(IncidentePropioSerializer):
 
 class IncidenteModeracionSerializer(serializers.Serializer):
     estado = serializers.ChoiceField(
-        choices=(Incidente.Estado.VALIDADO, Incidente.Estado.RECHAZADO),
+        choices=(
+            Incidente.Estado.VALIDADO,
+            Incidente.Estado.RECHAZADO,
+            Incidente.Estado.ATENDIDO,
+        ),
+        required=False,
     )
+    gravedad = serializers.ChoiceField(
+        choices=Incidente.Gravedad.choices,
+        required=False,
+    )
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError("Indica el estado o la gravedad.")
+        return attrs

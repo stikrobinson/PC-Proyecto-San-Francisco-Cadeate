@@ -148,7 +148,7 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `GET` | `/api/incidentes/pendientes/` | Cola paginada de incidentes recibidos. | Comité |
 | ✅ Implementado | `GET` | `/api/incidentes/{uuid}/` | Detalle según la cuenta y el estado del incidente. | Autenticado |
 | ✅ Implementado | `GET` | `/api/incidentes/{uuid}/foto/` | Fotografía privada del incidente. | Creador o Comité |
-| ✅ Implementado | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida o rechaza un reporte recibido. | Comité |
+| ✅ Implementado | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza, ajusta la gravedad o marca como atendido. | Comité |
 | 🔲 Pendiente | `GET` | `/api/contenido-preventivo/` | Consulta de contenido preventivo. | Autenticado |
 | 🔲 Pendiente | `POST` / `PUT` / `DELETE` | `/api/contenido-preventivo/[{id}/]` | Gestión de contenido. | Administrador |
 
@@ -280,13 +280,23 @@ la cuenta, o una fotografía que ya no está disponible, devuelve `404`.
 demás listados. Cada entrada incluye el UUID para consultar el detalle
 y la evidencia.
 
-### Decisión del Comité (05-018)
+### Moderación del Comité (05-018 y 05-019)
 
 Envía un `PATCH` con JSON a `/api/incidentes/{uuid}/validacion/` y un token del
-Comité. Usa `{"estado":"validado"}` o `{"estado":"rechazado"}` para decidir sobre
-un reporte `recibido`. La API devuelve `200` con el detalle actualizado. Si
-otra decisión ya cambió el estado, devuelve `409`. Repetir la misma decisión
-devuelve `200` con el estado actual.
+Comité. Incluye `estado`, `gravedad` o ambos. Por ejemplo,
+`{"estado":"validado","gravedad":"Alto"}`.
+
+| Estado actual | Transiciones permitidas | Ajuste de gravedad |
+|--------------|--------------------------|--------------------|
+| `recibido` | `validado` o `rechazado` | Sí |
+| `validado` | `atendido` | Sí |
+| `rechazado` | Estado final | No |
+| `atendido` | Estado final | No |
+
+La gravedad admite `Bajo`, `Medio` y `Alto`. La API devuelve `200` con el
+detalle actualizado o con el estado actual si el cambio solicitado ya está
+aplicado. Una transición no permitida devuelve `409`. Un cuerpo sin campos
+de moderación o con un valor fuera de las opciones devuelve `400`.
 
 ## 3. Estructura del módulo
 

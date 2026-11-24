@@ -155,3 +155,35 @@ class ModeracionTests(APITestCase):
         self.assertEqual(self.incidente.estado, Incidente.Estado.RECHAZADO)
         respuesta = self.moderar(estado=Incidente.Estado.VALIDADO)
         self.assertEqual(respuesta.status_code, 409)
+
+
+    def test_comite_ajusta_gravedad_y_pasa_de_validado_a_atendido(self):
+        self.autenticar(self.comite)
+        respuesta = self.moderar(gravedad=Incidente.Gravedad.MEDIO)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.data["estado"], Incidente.Estado.RECIBIDO)
+        self.assertEqual(respuesta.data["gravedad"], Incidente.Gravedad.MEDIO)
+
+        respuesta = self.moderar(estado=Incidente.Estado.ATENDIDO)
+        self.assertEqual(respuesta.status_code, 409)
+
+        respuesta = self.moderar(
+            estado=Incidente.Estado.VALIDADO,
+            gravedad=Incidente.Gravedad.ALTO,
+        )
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.data["gravedad"], Incidente.Gravedad.ALTO)
+        respuesta = self.moderar(estado=Incidente.Estado.ATENDIDO)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertEqual(respuesta.data["estado"], Incidente.Estado.ATENDIDO)
+
+        respuesta = self.moderar(gravedad=Incidente.Gravedad.BAJO)
+        self.assertEqual(respuesta.status_code, 409)
+        self.incidente.refresh_from_db()
+        self.assertEqual(self.incidente.estado, Incidente.Estado.ATENDIDO)
+        self.assertEqual(self.incidente.gravedad, Incidente.Gravedad.ALTO)
+
+    def test_rechaza_gravedad_desconocida_y_solicitudes_sin_campos(self):
+        self.autenticar(self.comite)
+        self.assertEqual(self.moderar().status_code, 400)
+        self.assertEqual(self.moderar(gravedad="Crítico").status_code, 400)

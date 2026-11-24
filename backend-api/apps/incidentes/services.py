@@ -84,8 +84,14 @@ class TransicionIncidenteNoPermitida(APIException):
     default_code = "transicion_incidente_no_permitida"
 
 
+TRANSICIONES_INCIDENTE = {
+    Incidente.Estado.RECIBIDO: (Incidente.Estado.VALIDADO, Incidente.Estado.RECHAZADO),
+    Incidente.Estado.VALIDADO: (Incidente.Estado.ATENDIDO,),
+}
+
+
 @transaction.atomic
-def moderar_incidente(*, id_incidente, actor, estado):
+def moderar_incidente(*, id_incidente, actor, estado=None, gravedad=None):
     cuenta_habilitada = Usuario.objects.select_for_update().filter(
         pk=actor.pk, rol_id=actor.rol_id, is_active=True,
     )
@@ -95,11 +101,23 @@ def moderar_incidente(*, id_incidente, actor, estado):
     incidente = get_object_or_404(
         Incidente.objects.select_for_update(), pk=id_incidente,
     )
-    if incidente.estado == estado:
+    cambios = {
+        campo: valor
+        for campo, valor in (("estado", estado), ("gravedad", gravedad))
+        if valor is not None and valor != getattr(incidente, campo)
+    }
+    if not cambios:
         return incidente
-    if incidente.estado != Incidente.Estado.RECIBIDO:
-        raise TransicionIncidenteNoPermitida()
 
-    incidente.estado = estado
-    incidente.save(update_fields=["estado"])
+    estados_permitidos = TRANSICIONES_INCIDENTE.get(incidente.estado, ())
+    if "estado" in cambios and estado not in estados_permitidos:
+        raise TransicionIncidenteNoPermitida()
+    if "gravedad" in cambios and not estados_permitidos:
+        raise TransicionIncidenteNoPermitida(
+            "La gravedad solo se puede ajustar en reportes recibidos o validados."
+        )
+
+    for campo, valor in cambios.items():
+        setattr(incidente, campo, valor)
+    incidente.save(update_fields=cambios)
     return incidente
