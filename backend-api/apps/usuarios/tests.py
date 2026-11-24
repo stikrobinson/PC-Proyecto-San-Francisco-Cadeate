@@ -6,6 +6,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from .authentication import emitir_sesion
 from .models import Rol, Usuario
 
 
@@ -237,3 +238,43 @@ class SesionTests(APITestCase):
         self.assertEqual(
             self.iniciar_sesion().status_code, status.HTTP_429_TOO_MANY_REQUESTS,
         )
+
+
+class UsuarioPerfilTests(APITestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.usuarios = [
+            Usuario.objects.create_user(
+                telefono=f"099123456{indice}",
+                nombre_completo=f"Usuario {rol}",
+                codigo_comuna="COMUNA-PRUEBA",
+                rol=Rol.objects.get(nombre_rol=rol),
+            )
+            for indice, rol in enumerate((Rol.CIUDADANO, Rol.COMITE, Rol.ADMINISTRADOR))
+        ]
+
+    def test_devuelve_solo_el_perfil_propio_para_cada_rol(self):
+        url = reverse("usuarios:perfil")
+        for usuario in self.usuarios:
+            with self.subTest(rol=usuario.rol.nombre_rol):
+                otro_usuario = next(u for u in self.usuarios if u != usuario)
+                respuesta = self.client.get(
+                    url,
+                    {"id_usuario": otro_usuario.pk},
+                    HTTP_AUTHORIZATION=f"Bearer {emitir_sesion(usuario)}",
+                )
+                self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+                self.assertEqual(respuesta["Cache-Control"], "no-store")
+                self.assertEqual(
+                    respuesta.data,
+                    {
+                        "id_usuario": usuario.pk,
+                        "nombre_completo": usuario.nombre_completo,
+                        "telefono": usuario.telefono,
+                        "rol": usuario.rol.nombre_rol,
+                    },
+                )
+
+    def test_rechaza_acceso_sin_sesion(self):
+        respuesta = self.client.get(reverse("usuarios:perfil"))
+        self.assertEqual(respuesta.status_code, status.HTTP_401_UNAUTHORIZED)

@@ -28,6 +28,15 @@ class UsuarioRegistroSerializer(serializers.ModelSerializer):
         return Usuario.objects.create_user(**validated_data)
 
 
+class UsuarioPerfilSerializer(serializers.ModelSerializer):
+    rol = serializers.StringRelatedField()
+
+    class Meta:
+        model = Usuario
+        fields = ("id_usuario", "nombre_completo", "telefono", "rol")
+        read_only_fields = fields
+
+
 class InicioSesionSerializer(serializers.Serializer):
     telefono = serializers.CharField(max_length=15)
     codigo_comuna = serializers.CharField(max_length=20, write_only=True)

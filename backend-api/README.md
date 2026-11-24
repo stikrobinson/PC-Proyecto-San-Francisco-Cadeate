@@ -138,7 +138,7 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `POST` | `/api/auth/registro/` | Registro con nombre, teléfono y código de comuna. | Público |
 | ✅ Implementado | `POST` | `/api/auth/login/` | Identificación y emisión de token de sesión. | Público |
 | ✅ Implementado | `GET` | `/api/auth/sesion/` | Confirma la validez de la sesión sin devolver datos personales. | Autenticado |
-| 🔲 Pendiente | `GET` | `/api/auth/perfil/` | Perfil y rol del usuario autenticado. | Autenticado |
+| ✅ Implementado | `GET` | `/api/auth/perfil/` | Perfil y rol del usuario autenticado. | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/categorias/` | Lista de categorías de incidente. | Autenticado |
 | 🔲 Pendiente | `POST` | `/api/incidentes/` | Crea un incidente (idempotente por UUID; datos y foto en `multipart`). | Autenticado |
 | 🔲 Pendiente | `GET` | `/api/incidentes/` | Lista incidentes según rol y filtros (por ejemplo, estado). | Autenticado |
@@ -205,6 +205,23 @@ autenticarse de nuevo con una cuenta habilitada.
 Las solicitudes incompletas devuelven `400` y las credenciales o sesiones
 inválidas devuelven `401`. El login limita solicitudes por IP a 10 por minuto
 por proceso con la caché local predeterminada y devuelve `429` al exceder el límite.
+
+### Consulta del perfil (05-005)
+
+Envía `Authorization: Bearer <token>` a `GET /api/auth/perfil/`. Con una sesión
+válida devuelve `200` con el perfil de la cuenta autenticada. El campo `rol`
+contiene `Ciudadano`, `Comité` o `Administrador`.
+
+```json
+{
+  "id_usuario": 1,
+  "nombre_completo": "María González",
+  "telefono": "0991234567",
+  "rol": "Ciudadano"
+}
+```
+
+Una sesión ausente o inválida devuelve `401`.
 
 ## 3. Estructura del módulo
 
