@@ -1,6 +1,6 @@
-
 package ec.edu.espol.cadeate.ui.main
 
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
@@ -8,6 +8,8 @@ import android.widget.EditText
 import android.widget.RadioButton
 import android.widget.Switch
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import ec.edu.espol.cadeate.R
@@ -38,6 +40,8 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
 
         val swPersonasVulnerables =
             view.findViewById<Switch>(R.id.swPersonasVulnerables)
+
+        val containerPersonasVulnerables = swPersonasVulnerables.parent as? View
 
         val etDescripcion =
             view.findViewById<EditText>(R.id.etDescripcion)
@@ -98,33 +102,78 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
         }
 
         // Configurar selección del tipo de incidente
-        configurarSeleccion(
-            view,
-            listOf(
-                R.id.rbInundacion,
-                R.id.rbDeslizamiento,
-                R.id.rbIncendio,
-                R.id.rbAccidente,
-                R.id.rbViaBloqueada,
-                R.id.rbOtro
-            )
-        ) { boton ->
-            tipoSeleccionado = boton
+        val idsTipos = listOf(
+            R.id.rbInundacion,
+            R.id.rbDeslizamiento,
+            R.id.rbIncendio,
+            R.id.rbAccidente,
+            R.id.rbViaBloqueada,
+            R.id.rbOtro
+        )
+        val botonesTipos = idsTipos.map { view.findViewById<RadioButton>(it) }
+
+        botonesTipos.forEach { boton ->
+            boton.setOnClickListener {
+                botonesTipos.forEach { otro ->
+                    otro.isChecked = false
+                    actualizarEstiloTipo(otro, false)
+                }
+                boton.isChecked = true
+                tipoSeleccionado = boton
+                actualizarEstiloTipo(boton, true)
+            }
         }
 
         // Configurar selección de gravedad
-        configurarSeleccion(
-            view,
-            listOf(
-                R.id.rbBajo,
-                R.id.rbMedio,
-                R.id.rbAlto
-            )
-        ) { boton ->
-            gravedadSeleccionada = boton
+        val idsGravedad = listOf(
+            R.id.rbBajo,
+            R.id.rbMedio,
+            R.id.rbAlto
+        )
+        val botonesGravedad = idsGravedad.map { view.findViewById<RadioButton>(it) }
+
+        botonesGravedad.forEach { boton ->
+            boton.setOnClickListener {
+                botonesGravedad.forEach { otro ->
+                    otro.isChecked = false
+                    actualizarEstiloGravedad(otro, false)
+                }
+                boton.isChecked = true
+                gravedadSeleccionada = boton
+                actualizarEstiloGravedad(boton, true)
+            }
         }
 
-        // Registrar o actualizar reporte
+        // Configurar feedback y click en toda el área para Personas Vulnerables
+        containerPersonasVulnerables?.setOnClickListener {
+            swPersonasVulnerables.isChecked = !swPersonasVulnerables.isChecked
+        }
+
+        swPersonasVulnerables.setOnCheckedChangeListener { _, isChecked ->
+            if (isChecked) {
+                containerPersonasVulnerables?.setBackgroundResource(R.drawable.bg_vulnerable_seleccionada)
+            } else {
+                containerPersonasVulnerables?.setBackgroundResource(R.drawable.bg_tarjeta_reporte)
+            }
+        }
+
+        // Configurar feedback para Descripción (stroke azul más ancho al enfocar o escribir, normal al perder foco y estar vacío)
+        etDescripcion.setBackgroundResource(R.drawable.bg_descripcion_normal)
+
+        val actualizarEstiloDescripcion = {
+            val hasFocus = etDescripcion.hasFocus()
+            val hasText = etDescripcion.text.isNotEmpty()
+            if (hasFocus || hasText) {
+                etDescripcion.setBackgroundResource(R.drawable.bg_descripcion_foco)
+            } else {
+                etDescripcion.setBackgroundResource(R.drawable.bg_descripcion_normal)
+            }
+        }
+
+        etDescripcion.setOnFocusChangeListener { _, _ -> actualizarEstiloDescripcion() }
+        etDescripcion.doAfterTextChanged { actualizarEstiloDescripcion() }
+
+        // Registrar incidente
         btnRegistrar.setOnClickListener {
 
             if (tipoSeleccionado == null || gravedadSeleccionada == null) {
@@ -205,15 +254,20 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                 if (estado == "Reporte registrado correctamente") {
 
                     // Limpiar selección de tipo
+                    tipoSeleccionado?.let { actualizarEstiloTipo(it, false) }
                     tipoSeleccionado?.isChecked = false
                     tipoSeleccionado = null
 
                     // Limpiar selección de gravedad
+                    gravedadSeleccionada?.let { actualizarEstiloGravedad(it, false) }
                     gravedadSeleccionada?.isChecked = false
                     gravedadSeleccionada = null
 
                     swPersonasVulnerables.isChecked = false
+                    containerPersonasVulnerables?.setBackgroundResource(R.drawable.bg_tarjeta_reporte)
+
                     etDescripcion.text.clear()
+                    etDescripcion.setBackgroundResource(R.drawable.bg_descripcion_normal)
                 }
 
                 reporteViewModel.limpiarEstadoRegistro()
@@ -221,31 +275,48 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
         }
     }
 
-    // Gestiona manualmente la selección de los RadioButton
-    private fun configurarSeleccion(
-        view: View,
-        ids: List<Int>,
-        alSeleccionar: (RadioButton) -> Unit
-    ) {
-        val botones = ids.map { id ->
-            view.findViewById<RadioButton>(id)
+    private fun actualizarEstiloTipo(boton: RadioButton, seleccionado: Boolean) {
+        if (seleccionado) {
+            boton.setBackgroundResource(R.drawable.bg_opcion_seleccionada)
+            boton.setTextColor(ContextCompat.getColor(requireContext(), R.color.azul_primario))
+            boton.setTypeface(null, Typeface.BOLD)
+        } else {
+            boton.setBackgroundResource(R.drawable.bg_opcion_reporte)
+            boton.setTextColor(ContextCompat.getColor(requireContext(), R.color.texto))
+            boton.setTypeface(null, Typeface.NORMAL)
         }
+    }
 
-        botones.forEach { boton ->
+    private fun actualizarEstiloGravedad(boton: RadioButton, seleccionado: Boolean) {
+        val drawableRes: Int
+        val colorRes: Int
 
-            boton.setOnClickListener {
-
-                // Desmarcar las demás opciones del mismo grupo
-                botones.forEach { otroBoton ->
-                    otroBoton.isChecked = false
+        if (seleccionado) {
+            when (boton.id) {
+                R.id.rbBajo -> {
+                    drawableRes = R.drawable.bg_opcion_bajo
+                    colorRes = R.color.verde
                 }
-
-                // Marcar la opción pulsada
-                boton.isChecked = true
-
-                // Guardar la selección
-                alSeleccionar(boton)
+                R.id.rbMedio -> {
+                    drawableRes = R.drawable.bg_opcion_medio
+                    colorRes = R.color.naranja
+                }
+                R.id.rbAlto -> {
+                    drawableRes = R.drawable.bg_opcion_alto
+                    colorRes = R.color.rojo
+                }
+                else -> {
+                    drawableRes = R.drawable.bg_opcion_seleccionada
+                    colorRes = R.color.azul_primario
+                }
             }
+            boton.setBackgroundResource(drawableRes)
+            boton.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
+            boton.setTypeface(null, Typeface.BOLD)
+        } else {
+            boton.setBackgroundResource(R.drawable.bg_opcion_reporte)
+            boton.setTextColor(ContextCompat.getColor(requireContext(), R.color.texto))
+            boton.setTypeface(null, Typeface.NORMAL)
         }
     }
 

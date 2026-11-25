@@ -45,10 +45,8 @@ abstract class ReporteDatabase : RoomDatabase() {
                     ReporteDatabase::class.java,
                     "cadeate_reportes_db"
                 )
-                    .addMigrations(
-                        MIGRATION_1_2,
-                        MIGRATION_2_3
-                    )
+                    .addMigrations(MIGRATION_1_2)
+                    .fallbackToDestructiveMigration(true)
                     .build()
 
                 INSTANCE = instancia
