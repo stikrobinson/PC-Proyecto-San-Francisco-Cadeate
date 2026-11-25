@@ -4,11 +4,30 @@ package ec.edu.espol.cadeate.domain.repository
 import ec.edu.espol.cadeate.domain.model.Reporte
 import kotlinx.coroutines.flow.Flow
 
-interface ReporteRepository {
+interface ReporteRepository  {
 
     suspend fun registrarReporte(reporte: Reporte): Result<Unit>
 
     fun obtenerReportes(usuarioId: String): Flow<List<Reporte>>
+
+    suspend fun obtenerReportePorId(
+        reporteId: Int,
+        usuarioId: String
+    ): Reporte?
+
+    suspend fun actualizarReporteBorrador(
+        reporteId: Int,
+        usuarioId: String,
+        tipoIncidente: String,
+        gravedad: String,
+        personasVulnerables: Boolean,
+        descripcion: String
+    ): Result<Unit>
+
+    suspend fun eliminarReporteBorrador(
+        reporteId: Int,
+        usuarioId: String
+    ): Result<Unit>
 
     fun contarReportes(usuarioId: String): Flow<Int>
 }

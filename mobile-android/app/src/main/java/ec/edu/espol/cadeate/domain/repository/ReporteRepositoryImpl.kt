@@ -1,4 +1,3 @@
-
 package ec.edu.espol.cadeate.data.repository
 
 import ec.edu.espol.cadeate.data.local.ReporteDao
@@ -24,7 +23,8 @@ class ReporteRepositoryImpl(
                     descripcion = reporte.descripcion,
                     fechaRegistro = reporte.fechaRegistro,
                     estado = reporte.estado,
-                    usuarioId = reporte.usuarioId
+                    usuarioId = reporte.usuarioId,
+                    estadoSincronizacion = reporte.estadoSincronizacion
                 )
             )
             Result.success(Unit)
@@ -46,9 +46,83 @@ class ReporteRepositoryImpl(
                     descripcion = entity.descripcion,
                     fechaRegistro = entity.fechaRegistro,
                     estado = entity.estado,
-                    usuarioId = entity.usuarioId
+                    usuarioId = entity.usuarioId,
+                    estadoSincronizacion = entity.estadoSincronizacion
                 )
             }
+        }
+    }
+
+    override suspend fun obtenerReportePorId(
+        reporteId: Int,
+        usuarioId: String
+    ): Reporte? {
+        val entity = reporteDao.obtenerReportePorId(reporteId, usuarioId)
+
+        return entity?.let {
+            Reporte(
+                id = it.id,
+                tipoIncidente = it.tipoIncidente,
+                gravedad = it.gravedad,
+                personasVulnerables = it.personasVulnerables,
+                descripcion = it.descripcion,
+                fechaRegistro = it.fechaRegistro,
+                estado = it.estado,
+                usuarioId = it.usuarioId,
+                estadoSincronizacion = it.estadoSincronizacion
+            )
+        }
+    }
+
+    override suspend fun actualizarReporteBorrador(
+        reporteId: Int,
+        usuarioId: String,
+        tipoIncidente: String,
+        gravedad: String,
+        personasVulnerables: Boolean,
+        descripcion: String
+    ): Result<Unit> {
+        return try {
+            val filasActualizadas = reporteDao.actualizarReporteBorrador(
+                reporteId = reporteId,
+                usuarioId = usuarioId,
+                tipoIncidente = tipoIncidente,
+                gravedad = gravedad,
+                personasVulnerables = personasVulnerables,
+                descripcion = descripcion
+            )
+
+            if (filasActualizadas == 1) {
+                Result.success(Unit)
+            } else {
+                Result.failure(
+                    Exception("No se pudo actualizar el reporte.")
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun eliminarReporteBorrador(
+        reporteId: Int,
+        usuarioId: String
+    ): Result<Unit> {
+        return try {
+            val filasEliminadas = reporteDao.eliminarReporteBorrador(
+                reporteId = reporteId,
+                usuarioId = usuarioId
+            )
+
+            if (filasEliminadas == 1) {
+                Result.success(Unit)
+            } else {
+                Result.failure(
+                    Exception("No se pudo eliminar el reporte.")
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 

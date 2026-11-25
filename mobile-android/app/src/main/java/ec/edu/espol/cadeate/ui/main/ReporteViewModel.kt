@@ -58,7 +58,57 @@ class ReporteViewModel(
         }
     }
 
+    fun actualizarReporteBorrador(
+        reporteId: Int,
+        tipoIncidente: String,
+        gravedad: String,
+        personasVulnerables: Boolean,
+        descripcion: String,
+        alFinalizar: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            val resultado = repository.actualizarReporteBorrador(
+                reporteId = reporteId,
+                usuarioId = usuarioId,
+                tipoIncidente = tipoIncidente,
+                gravedad = gravedad,
+                personasVulnerables = personasVulnerables,
+                descripcion = descripcion
+            )
+
+            alFinalizar(resultado.isSuccess)
+        }
+    }
+
+    fun eliminarReporteBorrador(
+        reporteId: Int,
+        alFinalizar: (Boolean) -> Unit
+    ) {
+        viewModelScope.launch {
+            val resultado = repository.eliminarReporteBorrador(
+                reporteId = reporteId,
+                usuarioId = usuarioId
+            )
+
+            alFinalizar(resultado.isSuccess)
+        }
+    }
+
     fun limpiarEstadoRegistro() {
         _estadoRegistro.value = null
+    }
+
+    fun cargarReporteParaEditar(
+        reporteId: Int,
+        alCargar: (Reporte?) -> Unit
+    ) {
+        viewModelScope.launch {
+            val reporte = repository.obtenerReportePorId(
+                reporteId = reporteId,
+                usuarioId = usuarioId
+            )
+
+            alCargar(reporte)
+        }
     }
 }
