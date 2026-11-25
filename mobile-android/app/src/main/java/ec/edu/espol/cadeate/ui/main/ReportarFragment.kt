@@ -1,19 +1,29 @@
 package ec.edu.espol.cadeate.ui.main
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.location.LocationManager
 import android.os.Bundle
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.RadioButton
 import android.widget.Switch
+import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import ec.edu.espol.cadeate.R
 import ec.edu.espol.cadeate.domain.model.Reporte
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class ReportarFragment : Fragment(R.layout.fragment_reportar) {
 
@@ -24,6 +34,29 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
     // Guardan las opciones seleccionadas
     private var tipoSeleccionado: RadioButton? = null
     private var gravedadSeleccionada: RadioButton? = null
+
+    private lateinit var tvFechaAuto: TextView
+    private lateinit var tvHoraAuto: TextView
+    private lateinit var tvUbicacionAuto: TextView
+
+    private var ultimaLatitud: Double = -1.9312
+    private var ultimaLongitud: Double = -80.7458
+    private var ultimaUbicacionTexto: String = "Comuna San Francisco de Cadeate (-1.9312, -80.7458)"
+
+    private val requestPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            obtenerUbicacionYProcesar()
+        } else {
+            Toast.makeText(
+                requireContext(),
+                "Permiso de ubicación denegado. Se registrará con ubicación por defecto.",
+                Toast.LENGTH_SHORT
+            ).show()
+            procesarGuardadoReporte()
+        }
+    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -37,6 +70,12 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
             this,
             ReporteViewModelFactory(requireContext(), usuarioId)
         )[ReporteViewModel::class.java]
+
+        tvFechaAuto = view.findViewById(R.id.tvFechaAuto)
+        tvHoraAuto = view.findViewById(R.id.tvHoraAuto)
+        tvUbicacionAuto = view.findViewById(R.id.tvUbicacionAuto)
+
+        actualizarFechaHoraUI()
 
         val swPersonasVulnerables =
             view.findViewById<Switch>(R.id.swPersonasVulnerables)
@@ -157,7 +196,7 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
             }
         }
 
-        // Configurar feedback para Descripción (stroke azul más ancho al enfocar o escribir, normal al perder foco y estar vacío)
+        // Configurar feedback para Descripción
         etDescripcion.setBackgroundResource(R.drawable.bg_descripcion_normal)
 
         val actualizarEstiloDescripcion = {
@@ -173,7 +212,7 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
         etDescripcion.setOnFocusChangeListener { _, _ -> actualizarEstiloDescripcion() }
         etDescripcion.doAfterTextChanged { actualizarEstiloDescripcion() }
 
-        // Registrar incidente
+        // Registrar / Actualizar incidente (solicitar permiso GPS primero)
         btnRegistrar.setOnClickListener {
 
             if (tipoSeleccionado == null || gravedadSeleccionada == null) {
@@ -185,59 +224,7 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                 return@setOnClickListener
             }
 
-            val tipo = tipoSeleccionado!!.text.toString()
-            val gravedad = gravedadSeleccionada!!.text.toString()
-            val vulnerables = swPersonasVulnerables.isChecked
-            val descripcion = etDescripcion.text.toString().trim()
-
-            val idEdicion = reporteIdEdicion
-
-            if (idEdicion != null) {
-
-                // Actualizar el reporte existente
-                btnRegistrar.isEnabled = false
-
-                reporteViewModel.actualizarReporteBorrador(
-                    reporteId = idEdicion,
-                    tipoIncidente = tipo,
-                    gravedad = gravedad,
-                    personasVulnerables = vulnerables,
-                    descripcion = descripcion
-                ) { exitoso ->
-
-                    btnRegistrar.isEnabled = true
-
-                    if (exitoso) {
-                        Toast.makeText(
-                            requireContext(),
-                            "Reporte actualizado correctamente",
-                            Toast.LENGTH_SHORT
-                        ).show()
-
-                        requireActivity().onBackPressedDispatcher.onBackPressed()
-                    } else {
-                        Toast.makeText(
-                            requireContext(),
-                            "No se pudo actualizar el reporte",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-                }
-
-            } else {
-
-                // Registrar un reporte nuevo
-                val reporte = Reporte(
-                    tipoIncidente = tipo,
-                    gravedad = gravedad,
-                    personasVulnerables = vulnerables,
-                    descripcion = descripcion,
-                    fechaRegistro = System.currentTimeMillis(),
-                    usuarioId = usuarioId
-                )
-
-                reporteViewModel.registrarReporte(reporte)
-            }
+            verificarYPedirPermisoUbicacion()
         }
 
         // Escuchar el resultado del registro
@@ -268,10 +255,116 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
 
                     etDescripcion.text.clear()
                     etDescripcion.setBackgroundResource(R.drawable.bg_descripcion_normal)
+                    actualizarFechaHoraUI()
                 }
 
                 reporteViewModel.limpiarEstadoRegistro()
             }
+        }
+    }
+
+    private fun actualizarFechaHoraUI() {
+        val ahora = Date()
+        val formatoFecha = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+        val formatoHora = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+        tvFechaAuto.text = formatoFecha.format(ahora)
+        tvHoraAuto.text = formatoHora.format(ahora)
+        tvUbicacionAuto.text = ultimaUbicacionTexto
+    }
+
+    private fun verificarYPedirPermisoUbicacion() {
+        val contexto = requireContext()
+        val permisoFin = Manifest.permission.ACCESS_FINE_LOCATION
+
+        if (ContextCompat.checkSelfPermission(contexto, permisoFin) == PackageManager.PERMISSION_GRANTED) {
+            obtenerUbicacionYProcesar()
+        } else {
+            AlertDialog.Builder(contexto)
+                .setTitle("Uso de ubicación GPS")
+                .setMessage("Necesitamos acceder a tu ubicación GPS para adjuntar automáticamente las coordenadas del incidente y facilitar la respuesta de los equipos de emergencia.")
+                .setPositiveButton("Continuar") { _, _ ->
+                    requestPermissionLauncher.launch(permisoFin)
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
+    }
+
+    private fun obtenerUbicacionYProcesar() {
+        try {
+            val locationManager = requireContext().getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val location = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
+                ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+
+            if (location != null) {
+                ultimaLatitud = location.latitude
+                ultimaLongitud = location.longitude
+                ultimaUbicacionTexto = "Comuna San Francisco de Cadeate (%.4f, %.4f)".format(ultimaLatitud, ultimaLongitud)
+            }
+        } catch (_: SecurityException) {
+            // Ignorar
+        }
+
+        tvUbicacionAuto.text = ultimaUbicacionTexto
+        procesarGuardadoReporte()
+    }
+
+    private fun procesarGuardadoReporte() {
+        val swPersonasVulnerables = view?.findViewById<Switch>(R.id.swPersonasVulnerables)
+        val etDescripcion = view?.findViewById<EditText>(R.id.etDescripcion)
+        val btnRegistrar = view?.findViewById<Button>(R.id.btnRegistrarReporte)
+        val usuarioId = (requireActivity() as MainActivity).usuario.id
+
+        val tipo = tipoSeleccionado!!.text.toString()
+        val gravedad = gravedadSeleccionada!!.text.toString()
+        val vulnerables = swPersonasVulnerables?.isChecked ?: false
+        val descripcion = etDescripcion?.text.toString().trim()
+
+        val idEdicion = reporteIdEdicion
+
+        if (idEdicion != null) {
+            btnRegistrar?.isEnabled = false
+
+            reporteViewModel.actualizarReporteBorrador(
+                reporteId = idEdicion,
+                tipoIncidente = tipo,
+                gravedad = gravedad,
+                personasVulnerables = vulnerables,
+                descripcion = descripcion
+            ) { exitoso ->
+                btnRegistrar?.isEnabled = true
+
+                if (exitoso) {
+                    Toast.makeText(
+                        requireContext(),
+                        "Reporte actualizado correctamente",
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    requireActivity().onBackPressedDispatcher.onBackPressed()
+                } else {
+                    Toast.makeText(
+                        requireContext(),
+                        "No se pudo actualizar el reporte",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        } else {
+            val reporte = Reporte(
+                tipoIncidente = tipo,
+                gravedad = gravedad,
+                personasVulnerables = vulnerables,
+                descripcion = descripcion,
+                fechaRegistro = System.currentTimeMillis(),
+                usuarioId = usuarioId,
+                latitud = ultimaLatitud,
+                longitud = ultimaLongitud,
+                ubicacionTexto = ultimaUbicacionTexto
+            )
+
+            reporteViewModel.registrarReporte(reporte)
         }
     }
 

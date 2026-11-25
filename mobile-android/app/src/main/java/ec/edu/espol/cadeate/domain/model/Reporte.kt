@@ -1,4 +1,3 @@
-
 package ec.edu.espol.cadeate.domain.model
 
 data class Reporte(
@@ -10,5 +9,8 @@ data class Reporte(
     val fechaRegistro: Long,
     val estado: String = "Pendiente",
     val usuarioId: String,
-    val estadoSincronizacion: String = "BORRADOR"
+    val estadoSincronizacion: String = "BORRADOR",
+    val latitud: Double = 0.0,
+    val longitud: Double = 0.0,
+    val ubicacionTexto: String = ""
 )
