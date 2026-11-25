@@ -15,6 +15,9 @@ import ec.edu.espol.cadeate.domain.model.Reporte
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import android.app.AlertDialog
+import android.widget.Toast
+import android.widget.PopupMenu
 
 class ReportesFragment : Fragment(R.layout.fragment_reportes) {
 
@@ -84,11 +87,82 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
             }
         }
 
+        val filaTitulo = LinearLayout(contexto).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+
         val titulo = TextView(contexto).apply {
             text = reporte.tipoIncidente
             textSize = 20f
             setTextColor(ContextCompat.getColor(contexto, R.color.texto))
             setTypeface(null, Typeface.BOLD)
+
+            layoutParams = LinearLayout.LayoutParams(
+                0,
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                1f
+            )
+        }
+
+        filaTitulo.addView(titulo)
+
+        if (reporte.estadoSincronizacion == "BORRADOR") {
+
+            val btnOpciones = TextView(contexto).apply {
+                text = "⋮"
+                textSize = 28f
+                setTextColor(ContextCompat.getColor(contexto, R.color.texto))
+                setPadding(20, 0, 8, 8)
+            }
+
+            btnOpciones.setOnClickListener {
+                val menu = PopupMenu(contexto, btnOpciones)
+
+                menu.menu.add("Editar reporte")
+                menu.menu.add("Eliminar reporte")
+
+                menu.setOnMenuItemClickListener { item ->
+                    when (item.title.toString()) {
+
+                        "Editar reporte" -> {
+                            (requireActivity() as MainActivity)
+                                .abrirEdicionReporte(reporte.id)
+                            true
+                        }
+
+                        "Eliminar reporte" -> {
+                            AlertDialog.Builder(contexto)
+                                .setTitle("Eliminar reporte")
+                                .setMessage("¿Estás seguro de que deseas eliminar este reporte?")
+                                .setNegativeButton("Cancelar", null)
+                                .setPositiveButton("Eliminar") { _, _ ->
+                                    reporteViewModel.eliminarReporteBorrador(reporte.id) { exitoso ->
+                                        val mensaje = if (exitoso) {
+                                            "Reporte eliminado correctamente"
+                                        } else {
+                                            "No se pudo eliminar el reporte"
+                                        }
+
+                                        Toast.makeText(
+                                            contexto,
+                                            mensaje,
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                                .show()
+                            true
+                        }
+
+                        else -> false
+                    }
+                }
+
+                menu.show()
+            }
+
+            filaTitulo.addView(btnOpciones)
         }
 
         val formatoFecha = SimpleDateFormat(
@@ -219,7 +293,7 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
         agregarEtiqueta(etiquetaEstado)
         agregarEtiqueta(etiquetaSincronizacion)
 
-        tarjeta.addView(titulo)
+        tarjeta.addView(filaTitulo)
         tarjeta.addView(fecha)
         tarjeta.addView(filaEtiquetas)
 
@@ -234,6 +308,7 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
         }
 
         tarjeta.addView(indicadorDetalles)
+
 
         return tarjeta
     }

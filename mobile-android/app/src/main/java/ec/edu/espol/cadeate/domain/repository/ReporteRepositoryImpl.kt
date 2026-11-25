@@ -74,6 +74,58 @@ class ReporteRepositoryImpl(
         }
     }
 
+    override suspend fun actualizarReporteBorrador(
+        reporteId: Int,
+        usuarioId: String,
+        tipoIncidente: String,
+        gravedad: String,
+        personasVulnerables: Boolean,
+        descripcion: String
+    ): Result<Unit> {
+        return try {
+            val filasActualizadas = reporteDao.actualizarReporteBorrador(
+                reporteId = reporteId,
+                usuarioId = usuarioId,
+                tipoIncidente = tipoIncidente,
+                gravedad = gravedad,
+                personasVulnerables = personasVulnerables,
+                descripcion = descripcion
+            )
+
+            if (filasActualizadas == 1) {
+                Result.success(Unit)
+            } else {
+                Result.failure(
+                    Exception("No se pudo actualizar el reporte.")
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun eliminarReporteBorrador(
+        reporteId: Int,
+        usuarioId: String
+    ): Result<Unit> {
+        return try {
+            val filasEliminadas = reporteDao.eliminarReporteBorrador(
+                reporteId = reporteId,
+                usuarioId = usuarioId
+            )
+
+            if (filasEliminadas == 1) {
+                Result.success(Unit)
+            } else {
+                Result.failure(
+                    Exception("No se pudo eliminar el reporte.")
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     override fun contarReportes(usuarioId: String): Flow<Int> {
         return reporteDao.contarReportesPorUsuario(usuarioId)
     }

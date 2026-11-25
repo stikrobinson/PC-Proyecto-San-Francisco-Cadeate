@@ -17,12 +17,17 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
 
     private lateinit var reporteViewModel: ReporteViewModel
 
+    private var reporteIdEdicion: Int? = null
+
     // Guardan las opciones seleccionadas
     private var tipoSeleccionado: RadioButton? = null
     private var gravedadSeleccionada: RadioButton? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+
+        reporteIdEdicion = arguments?.getInt("reporte_id_edicion")
+            ?.takeIf { it != 0 }
 
         val usuarioId = (requireActivity() as MainActivity).usuario.id
 
@@ -39,6 +44,58 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
 
         val btnRegistrar =
             view.findViewById<Button>(R.id.btnRegistrarReporte)
+
+        btnRegistrar.text = if (reporteIdEdicion != null) {
+            "Guardar cambios"
+        } else {
+            "Registrar reporte"
+        }
+
+        // Cargar los datos del reporte cuando estamos editando
+        reporteIdEdicion?.let { id ->
+
+            reporteViewModel.cargarReporteParaEditar(id) { reporte ->
+
+                if (reporte == null) {
+                    Toast.makeText(
+                        requireContext(),
+                        "No se encontró el reporte que deseas editar",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    return@cargarReporteParaEditar
+                }
+
+                val tipos = mapOf(
+                    "Inundación" to R.id.rbInundacion,
+                    "Deslizamiento" to R.id.rbDeslizamiento,
+                    "Incendio" to R.id.rbIncendio,
+                    "Accidente" to R.id.rbAccidente,
+                    "Vía bloqueada" to R.id.rbViaBloqueada,
+                    "Otro" to R.id.rbOtro
+                )
+
+                tipoSeleccionado = tipos[reporte.tipoIncidente]?.let {
+                    view.findViewById<RadioButton>(it)
+                }
+
+                tipoSeleccionado?.isChecked = true
+
+                val gravedades = mapOf(
+                    "Bajo" to R.id.rbBajo,
+                    "Medio" to R.id.rbMedio,
+                    "Alto" to R.id.rbAlto
+                )
+
+                gravedadSeleccionada = gravedades[reporte.gravedad]?.let {
+                    view.findViewById<RadioButton>(it)
+                }
+
+                gravedadSeleccionada?.isChecked = true
+
+                swPersonasVulnerables.isChecked = reporte.personasVulnerables
+                etDescripcion.setText(reporte.descripcion)
+            }
+        }
 
         // Configurar selección del tipo de incidente
         configurarSeleccion(
@@ -67,7 +124,7 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
             gravedadSeleccionada = boton
         }
 
-        // Registrar incidente
+        // Registrar o actualizar reporte
         btnRegistrar.setOnClickListener {
 
             if (tipoSeleccionado == null || gravedadSeleccionada == null) {
@@ -79,16 +136,59 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                 return@setOnClickListener
             }
 
-            val reporte = Reporte(
-                tipoIncidente = tipoSeleccionado!!.text.toString(),
-                gravedad = gravedadSeleccionada!!.text.toString(),
-                personasVulnerables = swPersonasVulnerables.isChecked,
-                descripcion = etDescripcion.text.toString().trim(),
-                fechaRegistro = System.currentTimeMillis(),
-                usuarioId = usuarioId
-            )
+            val tipo = tipoSeleccionado!!.text.toString()
+            val gravedad = gravedadSeleccionada!!.text.toString()
+            val vulnerables = swPersonasVulnerables.isChecked
+            val descripcion = etDescripcion.text.toString().trim()
 
-            reporteViewModel.registrarReporte(reporte)
+            val idEdicion = reporteIdEdicion
+
+            if (idEdicion != null) {
+
+                // Actualizar el reporte existente
+                btnRegistrar.isEnabled = false
+
+                reporteViewModel.actualizarReporteBorrador(
+                    reporteId = idEdicion,
+                    tipoIncidente = tipo,
+                    gravedad = gravedad,
+                    personasVulnerables = vulnerables,
+                    descripcion = descripcion
+                ) { exitoso ->
+
+                    btnRegistrar.isEnabled = true
+
+                    if (exitoso) {
+                        Toast.makeText(
+                            requireContext(),
+                            "Reporte actualizado correctamente",
+                            Toast.LENGTH_SHORT
+                        ).show()
+
+                        requireActivity().onBackPressedDispatcher.onBackPressed()
+                    } else {
+                        Toast.makeText(
+                            requireContext(),
+                            "No se pudo actualizar el reporte",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+
+            } else {
+
+                // Registrar un reporte nuevo
+                val reporte = Reporte(
+                    tipoIncidente = tipo,
+                    gravedad = gravedad,
+                    personasVulnerables = vulnerables,
+                    descripcion = descripcion,
+                    fechaRegistro = System.currentTimeMillis(),
+                    usuarioId = usuarioId
+                )
+
+                reporteViewModel.registrarReporte(reporte)
+            }
         }
 
         // Escuchar el resultado del registro
@@ -145,6 +245,16 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
 
                 // Guardar la selección
                 alSeleccionar(boton)
+            }
+        }
+    }
+
+    companion object {
+        fun nuevaParaEditar(reporteId: Int): ReportarFragment {
+            return ReportarFragment().apply {
+                arguments = Bundle().apply {
+                    putInt("reporte_id_edicion", reporteId)
+                }
             }
         }
     }

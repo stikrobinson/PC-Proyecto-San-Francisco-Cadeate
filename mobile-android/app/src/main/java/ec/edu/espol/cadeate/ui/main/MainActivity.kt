@@ -91,6 +91,22 @@ class MainActivity : AppCompatActivity() {
         binding.toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
     }
 
+    fun abrirEdicionReporte(reporteId: Int) {
+        supportFragmentManager.commit {
+            setReorderingAllowed(true)
+
+            replace(
+                R.id.contenedor,
+                ReportarFragment.nuevaParaEditar(reporteId)
+            )
+
+            addToBackStack("editar_reporte")
+        }
+
+        binding.toolbar.title = "Editar reporte"
+        binding.toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
+    }
+
     private fun mostrarTab(itemId: Int) {
         supportFragmentManager.popBackStack(
             null,

@@ -15,5 +15,19 @@ interface ReporteRepository  {
         usuarioId: String
     ): Reporte?
 
+    suspend fun actualizarReporteBorrador(
+        reporteId: Int,
+        usuarioId: String,
+        tipoIncidente: String,
+        gravedad: String,
+        personasVulnerables: Boolean,
+        descripcion: String
+    ): Result<Unit>
+
+    suspend fun eliminarReporteBorrador(
+        reporteId: Int,
+        usuarioId: String
+    ): Result<Unit>
+
     fun contarReportes(usuarioId: String): Flow<Int>
 }
