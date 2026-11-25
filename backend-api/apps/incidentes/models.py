@@ -38,6 +38,14 @@ class Incidente(models.Model):
         related_name="incidentes_creados",
         db_column="id_creador",
     )
+    validador = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="incidentes_moderados",
+        db_column="id_validador",
+        null=True,
+        blank=True,
+    )
     categoria = models.ForeignKey(
         CategoriaIncidente,
         on_delete=models.PROTECT,
@@ -55,3 +63,25 @@ class Incidente(models.Model):
     class Meta:
         db_table = "incidente"
         ordering = ("-fecha_hora", "id_incidente")
+
+
+class IncidenteAuditoria(models.Model):
+    incidente = models.ForeignKey(
+        Incidente,
+        on_delete=models.CASCADE,
+        related_name="auditoria",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="cambios_de_incidente",
+    )
+    fecha_hora = models.DateTimeField(auto_now_add=True)
+    estado_anterior = models.CharField(max_length=10, choices=Incidente.Estado)
+    estado_nuevo = models.CharField(max_length=10, choices=Incidente.Estado)
+    gravedad_anterior = models.CharField(max_length=10, choices=Incidente.Gravedad)
+    gravedad_nueva = models.CharField(max_length=10, choices=Incidente.Gravedad)
+
+    class Meta:
+        db_table = "incidente_auditoria"
+        ordering = ("fecha_hora", "id")
