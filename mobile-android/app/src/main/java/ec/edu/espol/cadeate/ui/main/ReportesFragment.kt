@@ -105,8 +105,10 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
             setPadding(0, 20, 0, 24)
         }
 
-        val filaEtiquetas = LinearLayout(contexto).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val filaEtiquetas = com.google.android.flexbox.FlexboxLayout(contexto).apply {
+            flexDirection = com.google.android.flexbox.FlexDirection.ROW
+            flexWrap = com.google.android.flexbox.FlexWrap.WRAP
+            alignItems = com.google.android.flexbox.AlignItems.CENTER
         }
 
         val (colorGravedad, fondoGravedad) = when (
@@ -123,48 +125,115 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
             fondoGravedad
         )
 
-        val etiquetaEstado = crearEtiqueta(
-            "◷  ${reporte.estado}",
-            R.color.naranja,
-            R.color.naranja_claro
-        )
+        val (textoEstado, colorEstado, fondoEstado) = when (reporte.estado) {
+            "Pendiente" -> Triple(
+                "Por revisar",
+                R.color.naranja,
+                R.color.naranja_claro
+            )
 
-        filaEtiquetas.addView(etiquetaGravedad)
+            "En revisión" -> Triple(
+                "En revisión",
+                R.color.azul_primario,
+                R.color.azul_claro
+            )
 
-        val espacio = View(contexto).apply {
-            layoutParams = LinearLayout.LayoutParams(16, 1)
+            "Validado" -> Triple(
+                "Reporte confirmado",
+                R.color.verde,
+                R.color.verde_claro
+            )
+
+            "Rechazado" -> Triple(
+                "No aceptado",
+                R.color.rojo,
+                R.color.rojo_claro
+            )
+
+            else -> Triple(
+                reporte.estado,
+                R.color.texto_secundario,
+                R.color.borde_campo
+            )
         }
 
-        filaEtiquetas.addView(espacio)
-        filaEtiquetas.addView(etiquetaEstado)
+        val etiquetaEstado = crearEtiqueta(
+            "◷  $textoEstado",
+            colorEstado,
+            fondoEstado
+        )
+
+        val (textoSincronizacion, colorTextoSync, colorFondoSync) =
+            when (reporte.estadoSincronizacion) {
+
+                "BORRADOR" -> Triple(
+                    "Guardado en mi dispositivo",
+                    R.color.azul_primario,
+                    R.color.azul_claro
+                )
+
+                "PENDIENTE_ENVIO" -> Triple(
+                    "Enviando reporte...",
+                    R.color.naranja,
+                    R.color.naranja_claro
+                )
+
+                "SINCRONIZADO" -> Triple(
+                    "Recibido por la parroquia",
+                    R.color.verde,
+                    R.color.verde_claro
+                )
+
+                "ERROR_ENVIO" -> Triple(
+                    "No se pudo enviar",
+                    R.color.rojo,
+                    R.color.rojo_claro
+                )
+
+                else -> Triple(
+                    "Estado del envío desconocido",
+                    R.color.texto_secundario,
+                    R.color.borde_campo
+                )
+            }
+
+        val etiquetaSincronizacion = crearEtiqueta(
+            textoSincronizacion,
+            colorTextoSync,
+            colorFondoSync
+        )
+
+        fun agregarEtiqueta(etiqueta: TextView) {
+            val parametros = com.google.android.flexbox.FlexboxLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(0, 0, 12, 12)
+            }
+
+            etiqueta.layoutParams = parametros
+            filaEtiquetas.addView(etiqueta)
+        }
+
+        agregarEtiqueta(etiquetaGravedad)
+        agregarEtiqueta(etiquetaEstado)
+        agregarEtiqueta(etiquetaSincronizacion)
 
         tarjeta.addView(titulo)
         tarjeta.addView(fecha)
         tarjeta.addView(filaEtiquetas)
 
-        if (reporte.descripcion.isNotBlank()) {
-            val descripcion = TextView(contexto).apply {
-                text = reporte.descripcion
-                textSize = 14f
-                setTextColor(
-                    ContextCompat.getColor(contexto, R.color.texto_secundario)
-                )
-                setPadding(0, 24, 0, 0)
-            }
-            tarjeta.addView(descripcion)
+        val indicadorDetalles = TextView(contexto).apply {
+            text = "Ver detalles   ›"
+            textSize = 13f
+            setTextColor(
+                ContextCompat.getColor(contexto, R.color.azul_primario)
+            )
+            gravity = android.view.Gravity.END
+            setPadding(0, 8, 0, 0)
         }
 
-        if (reporte.personasVulnerables) {
-            val vulnerables = TextView(contexto).apply {
-                text = "Personas vulnerables reportadas"
-                textSize = 14f
-                setTextColor(
-                    ContextCompat.getColor(contexto, R.color.rojo)
-                )
-                setPadding(0, 16, 0, 0)
-            }
-            tarjeta.addView(vulnerables)
-        }
+        tarjeta.addView(indicadorDetalles)
 
         return tarjeta
     }

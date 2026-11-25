@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.core.content.ContextCompat
 
 class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
 
@@ -33,8 +34,9 @@ class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
 
         val tvTipo = view.findViewById<TextView>(R.id.tvDetalleTipo)
         val tvFecha = view.findViewById<TextView>(R.id.tvDetalleFecha)
-        val tvGravedad = view.findViewById<TextView>(R.id.tvDetalleGravedad)
-        val tvEstado = view.findViewById<TextView>(R.id.tvDetalleEstado)
+        val flexEtiquetas = view.findViewById<
+                com.google.android.flexbox.FlexboxLayout
+                >(R.id.flexDetalleEtiquetas)
         val tvDescripcion = view.findViewById<TextView>(R.id.tvDetalleDescripcion)
         val tvVulnerables = view.findViewById<TextView>(R.id.tvDetalleVulnerables)
 
@@ -54,8 +56,56 @@ class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
                     "dd/MM/yyyy HH:mm",
                     Locale.getDefault()
                 ).format(Date(reporte.fechaRegistro))
-                tvGravedad.text = reporte.gravedad
-                tvEstado.text = reporte.estado
+                flexEtiquetas.removeAllViews()
+
+                // Etiqueta de gravedad
+                val (colorGravedad, fondoGravedad) = when (
+                    reporte.gravedad.lowercase(Locale.ROOT)
+                ) {
+                    "alto" -> Pair(R.color.rojo, R.color.rojo_claro)
+                    "medio" -> Pair(R.color.naranja, R.color.naranja_claro)
+                    else -> Pair(R.color.verde, R.color.verde_claro)
+                }
+
+                agregarEtiqueta(
+                    flexEtiquetas,
+                    "Gravedad: ${reporte.gravedad}",
+                    colorGravedad,
+                    fondoGravedad
+                )
+
+                // Etiqueta del estado del reporte
+                val (textoEstado, colorEstado, fondoEstado) = when (reporte.estado) {
+                    "Pendiente" -> Triple("Por revisar", R.color.naranja, R.color.naranja_claro)
+                    "En revisión" -> Triple("En revisión", R.color.azul_primario, R.color.azul_claro)
+                    "Validado" -> Triple("Reporte confirmado", R.color.verde, R.color.verde_claro)
+                    "Rechazado" -> Triple("No aceptado", R.color.rojo, R.color.rojo_claro)
+                    else -> Triple(reporte.estado, R.color.texto_secundario, R.color.borde_campo)
+                }
+
+                agregarEtiqueta(
+                    flexEtiquetas,
+                    textoEstado,
+                    colorEstado,
+                    fondoEstado
+                )
+
+                // Etiqueta del estado de envío
+                val (textoEnvio, colorEnvio, fondoEnvio) =
+                    when (reporte.estadoSincronizacion) {
+                        "BORRADOR" -> Triple("Guardado en este celular", R.color.azul_primario, R.color.azul_claro)
+                        "PENDIENTE_ENVIO" -> Triple("Enviando reporte...", R.color.naranja, R.color.naranja_claro)
+                        "SINCRONIZADO" -> Triple("Recibido por la parroquia", R.color.verde, R.color.verde_claro)
+                        "ERROR_ENVIO" -> Triple("No se pudo enviar", R.color.rojo, R.color.rojo_claro)
+                        else -> Triple("Estado desconocido", R.color.texto_secundario, R.color.borde_campo)
+                    }
+
+                agregarEtiqueta(
+                    flexEtiquetas,
+                    textoEnvio,
+                    colorEnvio,
+                    fondoEnvio
+                )
                 tvDescripcion.text = reporte.descripcion
                 tvVulnerables.text =
                     if (reporte.personasVulnerables) "Sí" else "No"
@@ -63,5 +113,35 @@ class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
                 tvTipo.text = "No se encontró el reporte"
             }
         }
+    }
+
+    private fun agregarEtiqueta(
+        contenedor: com.google.android.flexbox.FlexboxLayout,
+        texto: String,
+        colorTexto: Int,
+        colorFondo: Int
+    ) {
+        val etiqueta = TextView(requireContext()).apply {
+            text = texto
+            textSize = 14f
+            setTextColor(ContextCompat.getColor(requireContext(), colorTexto))
+            setPadding(20, 14, 20, 14)
+
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(ContextCompat.getColor(requireContext(), colorFondo))
+                cornerRadius = 24f
+            }
+        }
+
+        val parametros =
+            com.google.android.flexbox.FlexboxLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setMargins(0, 0, 12, 12)
+            }
+
+        etiqueta.layoutParams = parametros
+        contenedor.addView(etiqueta)
     }
 }

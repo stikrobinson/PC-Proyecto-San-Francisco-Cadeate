@@ -15,5 +15,7 @@ data class ReporteEntity(
     val fechaRegistro: Long,
     val estado: String = "Pendiente",
     @ColumnInfo(defaultValue = "''")
-    val usuarioId: String
+    val usuarioId: String,
+    @ColumnInfo(defaultValue = "'BORRADOR'")
+    val estadoSincronizacion: String = "BORRADOR"
 )

@@ -9,5 +9,6 @@ data class Reporte(
     val descripcion: String,
     val fechaRegistro: Long,
     val estado: String = "Pendiente",
-    val usuarioId: String
+    val usuarioId: String,
+    val estadoSincronizacion: String = "BORRADOR"
 )

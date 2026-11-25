@@ -23,7 +23,8 @@ class ReporteRepositoryImpl(
                     descripcion = reporte.descripcion,
                     fechaRegistro = reporte.fechaRegistro,
                     estado = reporte.estado,
-                    usuarioId = reporte.usuarioId
+                    usuarioId = reporte.usuarioId,
+                    estadoSincronizacion = reporte.estadoSincronizacion
                 )
             )
             Result.success(Unit)
@@ -45,7 +46,8 @@ class ReporteRepositoryImpl(
                     descripcion = entity.descripcion,
                     fechaRegistro = entity.fechaRegistro,
                     estado = entity.estado,
-                    usuarioId = entity.usuarioId
+                    usuarioId = entity.usuarioId,
+                    estadoSincronizacion = entity.estadoSincronizacion
                 )
             }
         }
@@ -66,7 +68,8 @@ class ReporteRepositoryImpl(
                 descripcion = it.descripcion,
                 fechaRegistro = it.fechaRegistro,
                 estado = it.estado,
-                usuarioId = it.usuarioId
+                usuarioId = it.usuarioId,
+                estadoSincronizacion = it.estadoSincronizacion
             )
         }
     }

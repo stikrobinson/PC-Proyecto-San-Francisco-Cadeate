@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F5F6F8"
+    android:background="#F4F9FE"
     android:fillViewport="true">
 
     <LinearLayout
@@ -11,112 +12,104 @@
         android:orientation="vertical"
         android:padding="20dp">
 
+        <!-- Título de la pantalla -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Información del reporte"
-            android:textColor="#202124"
+            android:textColor="#0F1E33"
             android:textSize="22sp"
             android:textStyle="bold"
-            android:layout_marginBottom="20dp" />
+            android:layout_marginBottom="18dp" />
 
+        <!-- Tarjeta única con toda la información -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:background="#FFFFFF"
-            android:padding="20dp">
+            android:background="@drawable/bg_tarjeta_reporte"
+            android:padding="24dp"
+            android:elevation="3dp">
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Tipo de incidente"
-                android:textColor="#777777"
-                android:textSize="13sp" />
-
+            <!-- Tipo de incidente -->
             <TextView
                 android:id="@+id/tvDetalleTipo"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Incidente"
-                android:textColor="#202124"
-                android:textSize="18sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="18dp" />
+                android:text="Inundación"
+                android:textColor="#0F1E33"
+                android:textSize="24sp"
+                android:textStyle="bold" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Fecha de registro"
-                android:textColor="#777777"
-                android:textSize="13sp" />
-
+            <!-- Fecha -->
             <TextView
                 android:id="@+id/tvDetalleFecha"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="#202124"
+                android:textColor="#5B6B7F"
                 android:textSize="16sp"
+                android:layout_marginTop="8dp"
                 android:layout_marginBottom="18dp" />
 
+            <!-- Etiquetas de estado y gravedad -->
+            <com.google.android.flexbox.FlexboxLayout
+                android:id="@+id/flexDetalleEtiquetas"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:flexDirection="row"
+                app:flexWrap="wrap"
+                app:alignItems="center" />
+
+            <!-- Separador -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#D3DEEB"
+                android:layout_marginTop="12dp"
+                android:layout_marginBottom="20dp" />
+
+            <!-- Información del incidente -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Gravedad"
-                android:textColor="#777777"
-                android:textSize="13sp" />
+                android:text="Información del incidente"
+                android:textColor="#0F1E33"
+                android:textSize="19sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="20dp" />
 
-            <TextView
-                android:id="@+id/tvDetalleGravedad"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="#202124"
-                android:textSize="16sp"
-                android:layout_marginBottom="18dp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Estado"
-                android:textColor="#777777"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tvDetalleEstado"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="#202124"
-                android:textSize="16sp"
-                android:layout_marginBottom="18dp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Descripción"
-                android:textColor="#777777"
-                android:textSize="13sp" />
-
-            <TextView
-                android:id="@+id/tvDetalleDescripcion"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textColor="#202124"
-                android:textSize="16sp"
-                android:layout_marginBottom="18dp" />
-
+            <!-- Personas vulnerables -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="¿Hay personas vulnerables?"
-                android:textColor="#777777"
-                android:textSize="13sp" />
+                android:textColor="#5B6B7F"
+                android:textSize="14sp" />
 
             <TextView
                 android:id="@+id/tvDetalleVulnerables"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textColor="#202124"
-                android:textSize="16sp" />
+                android:textColor="#0F1E33"
+                android:textSize="16sp"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="20dp" />
+
+            <!-- Descripción -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Descripción"
+                android:textColor="#5B6B7F"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/tvDetalleDescripcion"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="#0F1E33"
+                android:textSize="16sp"
+                android:layout_marginTop="4dp" />
 
         </LinearLayout>
 
