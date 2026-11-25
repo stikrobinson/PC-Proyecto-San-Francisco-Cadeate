@@ -17,5 +17,11 @@ data class ReporteEntity(
     @ColumnInfo(defaultValue = "''")
     val usuarioId: String,
     @ColumnInfo(defaultValue = "'BORRADOR'")
-    val estadoSincronizacion: String = "BORRADOR"
+    val estadoSincronizacion: String = "BORRADOR",
+    @ColumnInfo(defaultValue = "0.0")
+    val latitud: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val longitud: Double = 0.0,
+    @ColumnInfo(defaultValue = "''")
+    val ubicacionTexto: String = ""
 )

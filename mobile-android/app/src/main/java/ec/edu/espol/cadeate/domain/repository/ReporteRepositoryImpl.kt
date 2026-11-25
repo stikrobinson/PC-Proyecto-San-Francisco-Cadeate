@@ -24,7 +24,10 @@ class ReporteRepositoryImpl(
                     fechaRegistro = reporte.fechaRegistro,
                     estado = reporte.estado,
                     usuarioId = reporte.usuarioId,
-                    estadoSincronizacion = reporte.estadoSincronizacion
+                    estadoSincronizacion = reporte.estadoSincronizacion,
+                    latitud = reporte.latitud,
+                    longitud = reporte.longitud,
+                    ubicacionTexto = reporte.ubicacionTexto
                 )
             )
             Result.success(Unit)
@@ -47,7 +50,10 @@ class ReporteRepositoryImpl(
                     fechaRegistro = entity.fechaRegistro,
                     estado = entity.estado,
                     usuarioId = entity.usuarioId,
-                    estadoSincronizacion = entity.estadoSincronizacion
+                    estadoSincronizacion = entity.estadoSincronizacion,
+                    latitud = entity.latitud,
+                    longitud = entity.longitud,
+                    ubicacionTexto = entity.ubicacionTexto
                 )
             }
         }
@@ -69,7 +75,10 @@ class ReporteRepositoryImpl(
                 fechaRegistro = it.fechaRegistro,
                 estado = it.estado,
                 usuarioId = it.usuarioId,
-                estadoSincronizacion = it.estadoSincronizacion
+                estadoSincronizacion = it.estadoSincronizacion,
+                latitud = it.latitud,
+                longitud = it.longitud,
+                ubicacionTexto = it.ubicacionTexto
             )
         }
     }
