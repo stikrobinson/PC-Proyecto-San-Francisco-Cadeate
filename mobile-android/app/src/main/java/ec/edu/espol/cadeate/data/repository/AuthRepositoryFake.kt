@@ -54,6 +54,10 @@ class AuthRepositoryFake : AuthRepository {
         return Result.success(nuevo)
     }
 
+    fun obtenerUsuarios(): List<Usuario> {
+        return usuarios.values.sortedBy { it.nombre }
+    }
+
     private fun codigoValido(codigo: String) = codigo.equals(CODIGO_COMUNA, ignoreCase = true)
 
     private companion object {

@@ -78,4 +78,9 @@
 
     <!-- Placeholder -->
     <string name="proximamente">Próximamente</string>
+
+    <string name="accion_categorias">Categorías</string>
+    <string name="accion_categorias_desc">Administrar categorías de incidentes</string>
+    <string name="nav_categorias">Categorías</string>
+
 </resources>

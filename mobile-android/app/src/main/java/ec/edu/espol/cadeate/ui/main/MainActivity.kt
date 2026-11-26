@@ -65,10 +65,19 @@ class MainActivity : AppCompatActivity() {
             is Destino.Tab -> binding.bottomNav.selectedItemId = destino.itemId
             is Destino.Pantalla -> {
                 val titulo = getString(destino.titulo)
+
+                val fragment = if (destino.titulo == R.string.accion_categorias) {
+                    CategoriasFragment()
+                } else {
+                    PlaceholderFragment.nueva(titulo)
+                }
+
                 supportFragmentManager.commit {
-                    replace(R.id.contenedor, PlaceholderFragment.nueva(titulo))
+                    setReorderingAllowed(true)
+                    replace(R.id.contenedor, fragment)
                     addToBackStack(null)
                 }
+
                 binding.toolbar.title = titulo
                 binding.toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
             }
@@ -126,6 +135,9 @@ class MainActivity : AppCompatActivity() {
         R.id.nav_inicio -> HomeFragment()
         R.id.nav_reportar -> ReportarFragment()
         R.id.nav_reportes -> ReportesFragment()
+        R.id.nav_usuarios -> UsuariosFragment()
+        R.id.nav_categorias -> CategoriasFragment()
+        R.id.nav_contenido -> ContenidoFragment()
         R.id.nav_perfil -> PerfilFragment()
         else -> PlaceholderFragment.nueva(
             binding.bottomNav.menu.findItem(itemId).title.toString()

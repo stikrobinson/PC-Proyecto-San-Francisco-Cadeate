@@ -29,11 +29,16 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val usuarioId = (requireActivity() as MainActivity).usuario.id
+        val usuario = (requireActivity() as MainActivity).usuario
 
         reporteViewModel = ViewModelProvider(
             this,
-            ReporteViewModelFactory(requireContext(), usuarioId)
+            ReporteViewModelFactory(
+                requireContext(),
+                usuario.id,
+                usuario.codigoComuna,
+                usuario.rol
+            )
         )[ReporteViewModel::class.java]
 
         contenedorReportes = view.findViewById(R.id.llListaReportes)

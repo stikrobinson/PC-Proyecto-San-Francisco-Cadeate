@@ -1,3 +1,4 @@
+
 package ec.edu.espol.cadeate.data.local
 
 import androidx.room.ColumnInfo
@@ -17,5 +18,12 @@ data class ReporteEntity(
     @ColumnInfo(defaultValue = "''")
     val usuarioId: String,
     @ColumnInfo(defaultValue = "'BORRADOR'")
-    val estadoSincronizacion: String = "BORRADOR"
+    val estadoSincronizacion: String = "BORRADOR",
+    @ColumnInfo(defaultValue = "''")
+    val codigoComuna: String = "",
+    @ColumnInfo(defaultValue = "''")
+    val nombreUsuario: String = "",
+
+    @ColumnInfo(defaultValue = "''")
+    val telefonoUsuario: String = ""
 )

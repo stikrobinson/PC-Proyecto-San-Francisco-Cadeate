@@ -29,7 +29,9 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
         reporteIdEdicion = arguments?.getInt("reporte_id_edicion")
             ?.takeIf { it != 0 }
 
-        val usuarioId = (requireActivity() as MainActivity).usuario.id
+        val usuario = (requireActivity() as MainActivity).usuario
+        val usuarioId = usuario.id
+        val codigoComuna = usuario.codigoComuna
 
         reporteViewModel = ViewModelProvider(
             this,
@@ -184,7 +186,10 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                     personasVulnerables = vulnerables,
                     descripcion = descripcion,
                     fechaRegistro = System.currentTimeMillis(),
-                    usuarioId = usuarioId
+                    usuarioId = usuarioId,
+                    codigoComuna = codigoComuna,
+                    nombreUsuario = usuario.nombre,
+                    telefonoUsuario = usuario.telefono
                 )
 
                 reporteViewModel.registrarReporte(reporte)
