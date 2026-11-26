@@ -8,11 +8,13 @@ on:
       - 'backend-v*.*.*'
     paths:
       - 'backend-api/**'
+      - '.github/workflows/backend-ci.yml'
   pull_request:
     branches:
       - main
     paths:
       - 'backend-api/**'
+      - '.github/workflows/backend-ci.yml'
   workflow_dispatch:
 
 permissions:
@@ -58,7 +60,6 @@ jobs:
       DB_USER: root
       DB_PASSWORD: root
       DB_HOST: 127.0.0.1 # no usar "localhost": el cliente MySQL intentaría un socket
-      DB_PORT: ${{ job.services.mysql.ports[3306] }}
       MEDIA_ROOT: /tmp/media
       CODIGO_COMUNA: codigo-ci
 
@@ -88,6 +89,11 @@ jobs:
 
       - name: Run Linter (Ruff)
         run: ruff check .
+
+      - name: Configurar el puerto de MySQL
+        env:
+          MYSQL_SERVICE_PORT: ${{ job.services.mysql.ports[3306] }}
+        run: printf 'DB_PORT=%s\n' "$MYSQL_SERVICE_PORT" >> "$GITHUB_ENV"
 
       - name: Django checks
         run: python manage.py check
