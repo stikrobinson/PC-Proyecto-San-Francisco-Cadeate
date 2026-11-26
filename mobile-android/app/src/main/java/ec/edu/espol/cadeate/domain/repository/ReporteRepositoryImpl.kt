@@ -30,7 +30,10 @@ class ReporteRepositoryImpl(
                     estadoSincronizacion = entity.estadoSincronizacion,
                     codigoComuna = entity.codigoComuna,
                     nombreUsuario = entity.nombreUsuario,
-                    telefonoUsuario = entity.telefonoUsuario
+                    telefonoUsuario = entity.telefonoUsuario,
+                    latitud = entity.latitud,
+                    longitud = entity.longitud,
+                    ubicacionTexto = entity.ubicacionTexto
                 )
             }
         }
@@ -52,7 +55,10 @@ class ReporteRepositoryImpl(
                     estadoSincronizacion = entity.estadoSincronizacion,
                     codigoComuna = entity.codigoComuna,
                     nombreUsuario = entity.nombreUsuario,
-                    telefonoUsuario = entity.telefonoUsuario
+                    telefonoUsuario = entity.telefonoUsuario,
+                    latitud = entity.latitud,
+                    longitud = entity.longitud,
+                    ubicacionTexto = entity.ubicacionTexto
                 )
             }
         }
@@ -75,7 +81,10 @@ class ReporteRepositoryImpl(
                     estadoSincronizacion = reporte.estadoSincronizacion,
                     codigoComuna = reporte.codigoComuna,
                     nombreUsuario = reporte.nombreUsuario,
-                    telefonoUsuario = reporte.telefonoUsuario
+                    telefonoUsuario = reporte.telefonoUsuario,
+                    latitud = reporte.latitud,
+                    longitud = reporte.longitud,
+                    ubicacionTexto = reporte.ubicacionTexto
                 )
             )
 
@@ -103,7 +112,10 @@ class ReporteRepositoryImpl(
                     estadoSincronizacion = entity.estadoSincronizacion,
                     codigoComuna = entity.codigoComuna,
                     nombreUsuario = entity.nombreUsuario,
-                    telefonoUsuario = entity.telefonoUsuario
+                    telefonoUsuario = entity.telefonoUsuario,
+                    latitud = entity.latitud,
+                    longitud = entity.longitud,
+                    ubicacionTexto = entity.ubicacionTexto
                 )
             }
         }
@@ -129,7 +141,10 @@ class ReporteRepositoryImpl(
                 estadoSincronizacion = reporteEntity.estadoSincronizacion,
                 codigoComuna = reporteEntity.codigoComuna,
                 nombreUsuario = reporteEntity.nombreUsuario,
-                telefonoUsuario = reporteEntity.telefonoUsuario
+                telefonoUsuario = reporteEntity.telefonoUsuario,
+                latitud = reporteEntity.latitud,
+                longitud = reporteEntity.longitud,
+                ubicacionTexto = reporteEntity.ubicacionTexto
             )
         }
     }

@@ -219,7 +219,7 @@
             android:id="@+id/etDescripcion"
             android:layout_width="match_parent"
             android:layout_height="140dp"
-            android:background="@drawable/bg_tarjeta_reporte"
+            android:background="@drawable/bg_descripcion_normal"
             android:hint="Cuente brevemente qué está pasando"
             android:padding="16dp"
             android:textColor="@color/texto"
@@ -227,6 +227,63 @@
             android:textSize="16sp"
             android:inputType="textMultiLine"
             android:gravity="top|start" />
+
+        <!-- Datos tomados automáticamente -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:background="@drawable/bg_opcion_seleccionada"
+            android:padding="18dp"
+            android:layout_marginTop="28dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Datos tomados automáticamente"
+                android:textColor="@color/azul_primario"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                android:layout_marginBottom="12dp" />
+
+            <TextView
+                android:id="@+id/tvFechaAuto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Calculando fecha..."
+                android:textColor="@color/texto"
+                android:textSize="15sp"
+                android:drawableStart="@drawable/ic_calendar"
+                android:drawableTint="@color/azul_primario"
+                android:drawablePadding="10dp"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/tvHoraAuto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Calculando hora..."
+                android:textColor="@color/texto"
+                android:textSize="15sp"
+                android:drawableStart="@drawable/ic_clock"
+                android:drawableTint="@color/azul_primario"
+                android:drawablePadding="10dp"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="8dp" />
+
+            <TextView
+                android:id="@+id/tvUbicacionAuto"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Obteniendo ubicación GPS..."
+                android:textColor="@color/texto"
+                android:textSize="15sp"
+                android:drawableStart="@drawable/ic_map"
+                android:drawableTint="@color/azul_primario"
+                android:drawablePadding="10dp"
+                android:gravity="center_vertical" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnRegistrarReporte"

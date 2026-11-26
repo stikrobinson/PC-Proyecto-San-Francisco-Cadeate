@@ -1,4 +1,3 @@
-
 package ec.edu.espol.cadeate.domain.model
 
 data class Reporte(
@@ -11,8 +10,16 @@ data class Reporte(
     val estado: String = "Pendiente",
     val usuarioId: String,
     val estadoSincronizacion: String = "BORRADOR",
+    @ColumnInfo(defaultValue = "''")
     val codigoComuna: String = "",
+    @ColumnInfo(defaultValue = "''")
     val nombreUsuario: String = "",
-    val telefonoUsuario: String = ""
-
+    @ColumnInfo(defaultValue = "''")
+    val telefonoUsuario: String = "",
+    @ColumnInfo(defaultValue = "0.0")
+    val latitud: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val longitud: Double = 0.0,
+    @ColumnInfo(defaultValue = "''")
+    val ubicacionTexto: String = ""
 )

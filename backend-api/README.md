@@ -145,8 +145,10 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `POST` | `/api/incidentes/` | Recibe un reporte con el UUID de la app, GPS y fotografía. | Autenticado |
 | ✅ Implementado | `GET` | `/api/incidentes/` | Lista comunitaria de incidentes validados y atendidos. | Autenticado |
 | ✅ Implementado | `GET` | `/api/incidentes/mios/` | Lista paginada de reportes propios en cualquier estado. | Autenticado |
-| 🔲 Pendiente | `GET` | `/api/incidentes/{uuid}/` | Detalle de un incidente. | Autenticado |
-| 🔲 Pendiente | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza o prioriza; actualiza estado y gravedad. | Comité |
+| ✅ Implementado | `GET` | `/api/incidentes/pendientes/` | Cola paginada de incidentes recibidos. | Comité |
+| ✅ Implementado | `GET` | `/api/incidentes/{uuid}/` | Detalle según la cuenta y el estado del incidente. | Autenticado |
+| ✅ Implementado | `GET` | `/api/incidentes/{uuid}/foto/` | Fotografía privada del incidente. | Creador o Comité |
+| ✅ Implementado | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza, ajusta la gravedad o marca como atendido. | Comité |
 | 🔲 Pendiente | `GET` | `/api/contenido-preventivo/` | Consulta de contenido preventivo. | Autenticado |
 | 🔲 Pendiente | `POST` / `PUT` / `DELETE` | `/api/contenido-preventivo/[{id}/]` | Gestión de contenido. | Administrador |
 
@@ -275,6 +277,49 @@ estado. Las consultas comunitarias admiten filtros por `id_categoria`,
 Ambos listados devuelven `count`, `next`, `previous` y `results`, del más
 reciente al más antiguo. Usa `page` y `page_size`. El tamaño predeterminado
 es 20 y el máximo es 100.
+
+### Detalle y evidencia de incidentes (05-016)
+
+El creador y el Comité pueden consultar el detalle en cualquier estado. Reciben
+la descripción, las coordenadas y `foto_url` si hay evidencia. Los demás
+usuarios autenticados pueden consultar el detalle de incidentes validados o
+atendidos y reciben el resumen con el nombre de la categoría. Las respuestas
+omiten identidad y contacto del reportante.
+
+Envía el mismo token Bearer a `foto_url` para obtener el JPEG o PNG. El acceso a
+la foto se comprueba en cada solicitud. Un incidente fuera de la visibilidad de
+la cuenta, o una fotografía que ya no está disponible, devuelve `404`.
+
+### Incidentes pendientes del Comité (05-017)
+
+`GET /api/incidentes/pendientes/` lista únicamente reportes en estado
+`recibido`, del más reciente al más antiguo. Usa la misma paginación que los
+demás listados. Cada entrada incluye el UUID para consultar el detalle
+y la evidencia.
+
+### Moderación del Comité (05-018 a 05-020)
+
+Envía un `PATCH` con JSON a `/api/incidentes/{uuid}/validacion/` y un token del
+Comité. Incluye `estado`, `gravedad` o ambos. Por ejemplo,
+`{"estado":"validado","gravedad":"Alto"}`.
+
+| Estado actual | Transiciones permitidas | Ajuste de gravedad |
+|--------------|--------------------------|--------------------|
+| `recibido` | `validado` o `rechazado` | Sí |
+| `validado` | `atendido` | Sí |
+| `rechazado` | Estado final | No |
+| `atendido` | Estado final | No |
+
+La gravedad admite `Bajo`, `Medio` y `Alto`. La API devuelve `200` con el
+detalle actualizado o con el estado actual si el cambio solicitado ya está
+aplicado. Una transición no permitida devuelve `409`. Un cuerpo sin campos
+de moderación o con un valor fuera de las opciones devuelve `400`.
+
+Cada cambio efectivo guarda el último validador en el incidente y agrega
+una entrada de auditoría con la cuenta del Comité, fecha y valores anteriores
+y nuevos de estado y gravedad. El cambio y el historial se guardan juntos.
+Las respuestas de la API omiten la identidad del validador y los reintentos
+sin cambios no agregan otra entrada.
 
 ## 3. Estructura del módulo
 

@@ -1,5 +1,6 @@
 from math import isfinite
 
+from django.urls import reverse
 from rest_framework import serializers
 
 from .fotos import validar_foto
@@ -90,3 +91,49 @@ class IncidenteFiltrosSerializer(serializers.Serializer):
         choices=Incidente.Gravedad.choices, required=False,
     )
     estado = serializers.ChoiceField(choices=Incidente.Estado.choices, required=False)
+
+
+class IncidenteDetalleComunitarioSerializer(IncidenteComunitarioSerializer):
+    categoria_nombre = serializers.CharField(source="categoria.nombre", read_only=True)
+
+    class Meta(IncidenteComunitarioSerializer.Meta):
+        fields = (*IncidenteComunitarioSerializer.Meta.fields, "categoria_nombre")
+        read_only_fields = fields
+
+
+class IncidenteDetallePrivadoSerializer(IncidentePropioSerializer):
+    categoria_nombre = serializers.CharField(source="categoria.nombre", read_only=True)
+    foto_url = serializers.SerializerMethodField()
+
+    class Meta(IncidentePropioSerializer.Meta):
+        fields = (
+            *IncidentePropioSerializer.Meta.fields,
+            "categoria_nombre",
+            "foto_url",
+        )
+        read_only_fields = fields
+
+    def get_foto_url(self, incidente):
+        if incidente.foto_ruta:
+            return reverse("incidentes:foto", kwargs={"id_incidente": incidente.pk})
+        return None
+
+
+class IncidenteModeracionSerializer(serializers.Serializer):
+    estado = serializers.ChoiceField(
+        choices=(
+            Incidente.Estado.VALIDADO,
+            Incidente.Estado.RECHAZADO,
+            Incidente.Estado.ATENDIDO,
+        ),
+        required=False,
+    )
+    gravedad = serializers.ChoiceField(
+        choices=Incidente.Gravedad.choices,
+        required=False,
+    )
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError("Indica el estado o la gravedad.")
+        return attrs

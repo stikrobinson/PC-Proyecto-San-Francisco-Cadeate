@@ -3,12 +3,18 @@ from uuid import uuid4
 
 from django.contrib.gis.geos import Point
 from django.db import IntegrityError, transaction
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers, status
-from rest_framework.exceptions import APIException, AuthenticationFailed
+from rest_framework.exceptions import (
+    APIException,
+    AuthenticationFailed,
+    PermissionDenied,
+)
 
 from apps.usuarios.models import Usuario
 
-from .models import CategoriaIncidente, Incidente
+from .models import CategoriaIncidente, Incidente, IncidenteAuditoria
+from .permissions import es_comite
 
 logger = logging.getLogger(__name__)
 
@@ -70,3 +76,59 @@ def registrar_incidente(
                 {"id_categoria": "La categoría ya no está disponible."}
             ) from error
         raise
+
+
+class TransicionIncidenteNoPermitida(APIException):
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = "El incidente no admite esa transición de estado."
+    default_code = "transicion_incidente_no_permitida"
+
+
+TRANSICIONES_INCIDENTE = {
+    Incidente.Estado.RECIBIDO: (Incidente.Estado.VALIDADO, Incidente.Estado.RECHAZADO),
+    Incidente.Estado.VALIDADO: (Incidente.Estado.ATENDIDO,),
+}
+
+
+@transaction.atomic
+def moderar_incidente(*, id_incidente, actor, estado=None, gravedad=None):
+    cuenta_habilitada = Usuario.objects.select_for_update().filter(
+        pk=actor.pk, rol_id=actor.rol_id, is_active=True,
+    )
+    if not es_comite(actor) or not cuenta_habilitada.exists():
+        raise PermissionDenied("Esta operación requiere el rol Comité.")
+
+    incidente = get_object_or_404(
+        Incidente.objects.select_for_update(), pk=id_incidente,
+    )
+    cambios = {
+        campo: valor
+        for campo, valor in (("estado", estado), ("gravedad", gravedad))
+        if valor is not None and valor != getattr(incidente, campo)
+    }
+    if not cambios:
+        return incidente
+
+    estados_permitidos = TRANSICIONES_INCIDENTE.get(incidente.estado, ())
+    if "estado" in cambios and estado not in estados_permitidos:
+        raise TransicionIncidenteNoPermitida()
+    if "gravedad" in cambios and not estados_permitidos:
+        raise TransicionIncidenteNoPermitida(
+            "La gravedad solo se puede ajustar en reportes recibidos o validados."
+        )
+
+    estado_anterior = incidente.estado
+    gravedad_anterior = incidente.gravedad
+    for campo, valor in cambios.items():
+        setattr(incidente, campo, valor)
+    incidente.validador = actor
+    incidente.save(update_fields=[*cambios, "validador"])
+    IncidenteAuditoria.objects.create(
+        incidente=incidente,
+        actor=actor,
+        estado_anterior=estado_anterior,
+        estado_nuevo=incidente.estado,
+        gravedad_anterior=gravedad_anterior,
+        gravedad_nueva=incidente.gravedad,
+    )
+    return incidente

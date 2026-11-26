@@ -34,6 +34,7 @@ class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
 
         val tvTipo = view.findViewById<TextView>(R.id.tvDetalleTipo)
         val tvFecha = view.findViewById<TextView>(R.id.tvDetalleFecha)
+        val tvUbicacion = view.findViewById<TextView>(R.id.tvDetalleUbicacion)
         val flexEtiquetas = view.findViewById<
                 com.google.android.flexbox.FlexboxLayout
                 >(R.id.flexDetalleEtiquetas)
@@ -65,9 +66,16 @@ class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
             if (reporte != null) {
                 tvTipo.text = reporte.tipoIncidente
                 tvFecha.text = SimpleDateFormat(
-                    "dd/MM/yyyy HH:mm",
+                    "dd/MM/yyyy · HH:mm",
                     Locale.getDefault()
                 ).format(Date(reporte.fechaRegistro))
+
+                tvUbicacion.text = if (reporte.ubicacionTexto.isNotBlank()) {
+                    reporte.ubicacionTexto
+                } else {
+                    "Comuna San Francisco de Cadeate (%.4f, %.4f)".format(reporte.latitud, reporte.longitud)
+                }
+
                 flexEtiquetas.removeAllViews()
 
                 // Etiqueta de gravedad

@@ -23,7 +23,11 @@ data class ReporteEntity(
     val codigoComuna: String = "",
     @ColumnInfo(defaultValue = "''")
     val nombreUsuario: String = "",
-
     @ColumnInfo(defaultValue = "''")
-    val telefonoUsuario: String = ""
-)
+    val telefonoUsuario: String = "",
+    @ColumnInfo(defaultValue = "0.0")
+    val latitud: Double = 0.0,
+    @ColumnInfo(defaultValue = "0.0")
+    val longitud: Double = 0.0,
+    @ColumnInfo(defaultValue = "''")
+    val ubicacionTexto: String = ""
