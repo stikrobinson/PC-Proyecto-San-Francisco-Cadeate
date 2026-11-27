@@ -10,6 +10,7 @@ sealed interface EstadoAuth {
     data object Cargando : EstadoAuth
     data class Exito(val usuario: Usuario) : EstadoAuth
     data class Error(val error: ErrorAuth) : EstadoAuth
+    data class ErrorPersonalizado(val mensaje: String) : EstadoAuth
 }
 
 @StringRes

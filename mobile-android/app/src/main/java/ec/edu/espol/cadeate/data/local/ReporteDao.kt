@@ -51,13 +51,30 @@ interface ReporteDao {
 
     @Query("""
     SELECT * FROM reportes
+    WHERE codigoComuna = :codigoComuna
+    ORDER BY fechaRegistro DESC
+""")
+    fun obtenerReportesPorComunidad(
+        codigoComuna: String
+    ): Flow<List<ReporteEntity>>
+    @Query("""
+    SELECT * FROM reportes
+    ORDER BY fechaRegistro DESC
+""")
+    fun obtenerTodosLosReportes(): Flow<List<ReporteEntity>>
+    @Query("""
+    SELECT * FROM reportes
     WHERE id = :reporteId AND usuarioId = :usuarioId
     LIMIT 1
 """)
+
+
     suspend fun obtenerReportePorId(
         reporteId: Int,
         usuarioId: String
     ): ReporteEntity?
+
+
 
     @Query("""
         SELECT COUNT(*) FROM reportes

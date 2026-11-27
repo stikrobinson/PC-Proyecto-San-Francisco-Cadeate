@@ -86,22 +86,36 @@ fun Rol.configHome(): HomeConfig = when (this) {
         )
     )
 
+
     Rol.ADMINISTRADOR -> HomeConfig(
         subtitulo = R.string.home_subtitulo_admin,
         banner = null,
         acciones = listOf(
             AccionHome(
-                R.drawable.ic_book, R.string.accion_contenido, R.string.accion_contenido_desc,
-                R.color.naranja_claro, R.color.naranja, Destino.Tab(R.id.nav_contenido)
+                R.drawable.ic_group,
+                R.string.accion_usuarios,
+                R.string.accion_usuarios_desc,
+                R.color.azul_claro,
+                R.color.azul_primario,
+                Destino.Tab(R.id.nav_usuarios)
             ),
             AccionHome(
-                R.drawable.ic_group, R.string.accion_usuarios, R.string.accion_usuarios_desc,
-                R.color.azul_claro, R.color.azul_primario, Destino.Tab(R.id.nav_usuarios)
+                R.drawable.ic_warning,
+                R.string.accion_categorias,
+                R.string.accion_categorias_desc,
+                R.color.naranja_claro,
+                R.color.naranja,
+                Destino.Tab(R.id.nav_categorias)
             ),
             AccionHome(
-                R.drawable.ic_map, R.string.accion_mapa, R.string.accion_mapa_desc,
-                R.color.verde_claro, R.color.verde, Destino.Pantalla(R.string.accion_mapa)
+                R.drawable.ic_book,
+                R.string.accion_contenido,
+                R.string.accion_contenido_desc,
+                R.color.verde_claro,
+                R.color.verde,
+                Destino.Tab(R.id.nav_contenido)
             )
         )
     )
+
 }

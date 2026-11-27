@@ -41,6 +41,18 @@ class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
         val tvDescripcion = view.findViewById<TextView>(R.id.tvDetalleDescripcion)
         val tvVulnerables = view.findViewById<TextView>(R.id.tvDetalleVulnerables)
 
+        val tvNombreUsuario = view.findViewById<TextView>(
+            R.id.tvDetalleNombreUsuario
+        )
+
+        val tvTelefonoUsuario = view.findViewById<TextView>(
+            R.id.tvDetalleTelefonoUsuario
+        )
+
+        val tvCodigoComuna = view.findViewById<TextView>(
+            R.id.tvDetalleCodigoComuna
+        )
+
         val database = ec.edu.espol.cadeate.data.local.ReporteDatabase
             .obtenerInstancia(requireContext())
 
@@ -117,6 +129,16 @@ class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
                 tvDescripcion.text = reporte.descripcion
                 tvVulnerables.text =
                     if (reporte.personasVulnerables) "Sí" else "No"
+
+                tvNombreUsuario.text =
+                    reporte.nombreUsuario.ifBlank { "No disponible" }
+
+                tvTelefonoUsuario.text =
+                    reporte.telefonoUsuario.ifBlank { "No disponible" }
+
+                tvCodigoComuna.text =
+                    reporte.codigoComuna.ifBlank { "No disponible" }
+
             } else {
                 tvTipo.text = "No se encontró el reporte"
             }

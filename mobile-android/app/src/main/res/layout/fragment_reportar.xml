@@ -21,110 +21,12 @@
             android:textStyle="bold"
             android:layout_marginBottom="14dp" />
 
+        <!-- Las categorías se generan dinámicamente desde Kotlin -->
         <RadioGroup
             android:id="@+id/rgTipoIncidente"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal">
-
-                <RadioButton
-                    android:id="@+id/rbInundacion"
-                    android:layout_width="0dp"
-                    android:layout_height="76dp"
-                    android:layout_weight="1"
-                    android:button="@null"
-                    android:gravity="center"
-                    android:text="Inundación"
-                    android:textColor="@color/texto"
-                    android:textSize="16sp"
-                    android:background="@drawable/bg_opcion_reporte"
-                    android:layout_marginEnd="8dp" />
-
-                <RadioButton
-                    android:id="@+id/rbDeslizamiento"
-                    android:layout_width="0dp"
-                    android:layout_height="76dp"
-                    android:layout_weight="1"
-                    android:button="@null"
-                    android:gravity="center"
-                    android:text="Deslizamiento"
-                    android:textColor="@color/texto"
-                    android:textSize="16sp"
-                    android:background="@drawable/bg_opcion_reporte"
-                    android:layout_marginStart="8dp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginTop="10dp">
-
-                <RadioButton
-                    android:id="@+id/rbIncendio"
-                    android:layout_width="0dp"
-                    android:layout_height="76dp"
-                    android:layout_weight="1"
-                    android:button="@null"
-                    android:gravity="center"
-                    android:text="Incendio"
-                    android:textColor="@color/texto"
-                    android:textSize="16sp"
-                    android:background="@drawable/bg_opcion_reporte"
-                    android:layout_marginEnd="8dp" />
-
-                <RadioButton
-                    android:id="@+id/rbAccidente"
-                    android:layout_width="0dp"
-                    android:layout_height="76dp"
-                    android:layout_weight="1"
-                    android:button="@null"
-                    android:gravity="center"
-                    android:text="Accidente"
-                    android:textColor="@color/texto"
-                    android:textSize="16sp"
-                    android:background="@drawable/bg_opcion_reporte"
-                    android:layout_marginStart="8dp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:layout_marginTop="10dp">
-
-                <RadioButton
-                    android:id="@+id/rbViaBloqueada"
-                    android:layout_width="0dp"
-                    android:layout_height="76dp"
-                    android:layout_weight="1"
-                    android:button="@null"
-                    android:gravity="center"
-                    android:text="Vía bloqueada"
-                    android:textColor="@color/texto"
-                    android:textSize="16sp"
-                    android:background="@drawable/bg_opcion_reporte"
-                    android:layout_marginEnd="8dp" />
-
-                <RadioButton
-                    android:id="@+id/rbOtro"
-                    android:layout_width="0dp"
-                    android:layout_height="76dp"
-                    android:layout_weight="1"
-                    android:button="@null"
-                    android:gravity="center"
-                    android:text="Otro"
-                    android:textColor="@color/texto"
-                    android:textSize="16sp"
-                    android:background="@drawable/bg_opcion_reporte"
-                    android:layout_marginStart="8dp" />
-            </LinearLayout>
-        </RadioGroup>
+            android:orientation="vertical" />
 
         <!-- Gravedad -->
         <TextView
@@ -285,6 +187,7 @@
                 android:gravity="center_vertical" />
         </LinearLayout>
 
+        <!-- Botón de registro -->
         <Button
             android:id="@+id/btnRegistrarReporte"
             android:layout_width="match_parent"

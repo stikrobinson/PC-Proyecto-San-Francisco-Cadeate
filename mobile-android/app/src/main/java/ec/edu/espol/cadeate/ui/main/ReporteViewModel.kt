@@ -9,17 +9,23 @@ import ec.edu.espol.cadeate.domain.model.Reporte
 import ec.edu.espol.cadeate.domain.repository.ReporteRepository
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import ec.edu.espol.cadeate.domain.model.Rol
+
 
 class ReporteViewModel(
     private val repository: ReporteRepository,
-    private val usuarioId: String
+    private val usuarioId: String,
+    private val codigoComuna: String,
+    private val rol: Rol
 ) : ViewModel() {
-
     private val _estadoRegistro = MutableLiveData<String?>()
     val estadoRegistro: LiveData<String?> = _estadoRegistro
 
     private val _reportes = MutableLiveData<List<Reporte>>()
     val reportes: LiveData<List<Reporte>> = _reportes
+
+    private val _reportesComunitarios = MutableLiveData<List<Reporte>>()
+    val reportesComunitarios: LiveData<List<Reporte>> = _reportesComunitarios
 
     private val _cantidadReportes = MutableLiveData<Int>()
     val cantidadReportes: LiveData<Int> = _cantidadReportes
@@ -46,6 +52,14 @@ class ReporteViewModel(
         viewModelScope.launch {
             repository.obtenerReportes(usuarioId).collect { lista ->
                 _reportes.value = lista
+            }
+        }
+    }
+
+    fun observarReportesComunitarios(codigoComuna: String) {
+        viewModelScope.launch {
+            repository.obtenerReportesPorComunidad(codigoComuna).collect { lista ->
+                _reportesComunitarios.value = lista
             }
         }
     }

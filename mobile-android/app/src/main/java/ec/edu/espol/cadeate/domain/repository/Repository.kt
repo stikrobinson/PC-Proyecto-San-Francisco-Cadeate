@@ -6,6 +6,12 @@ import kotlinx.coroutines.flow.Flow
 
 interface ReporteRepository  {
 
+    fun obtenerReportesPorComunidad(
+        codigoComuna: String
+    ): Flow<List<Reporte>>
+
+    fun obtenerTodosLosReportes(): Flow<List<Reporte>>
+
     suspend fun registrarReporte(reporte: Reporte): Result<Unit>
 
     fun obtenerReportes(usuarioId: String): Flow<List<Reporte>>

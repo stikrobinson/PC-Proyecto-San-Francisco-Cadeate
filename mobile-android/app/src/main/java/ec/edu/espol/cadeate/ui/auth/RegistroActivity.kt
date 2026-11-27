@@ -67,6 +67,15 @@ class RegistroActivity : AppCompatActivity() {
                     else -> Snackbar.make(binding.root, mensaje, Snackbar.LENGTH_LONG).show()
                 }
             }
+            is EstadoAuth.ErrorPersonalizado -> {
+                setCargando(false)
+
+                Snackbar.make(
+                    binding.root,
+                    estado.mensaje,
+                    Snackbar.LENGTH_LONG
+                ).show()
+            }
         }
     }
 
