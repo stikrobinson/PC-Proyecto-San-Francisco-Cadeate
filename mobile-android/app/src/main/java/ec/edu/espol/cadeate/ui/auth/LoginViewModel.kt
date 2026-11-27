@@ -1,3 +1,4 @@
+
 package ec.edu.espol.cadeate.ui.auth
 
 import androidx.lifecycle.LiveData
@@ -10,9 +11,9 @@ import ec.edu.espol.cadeate.domain.model.ErrorAuth
 import ec.edu.espol.cadeate.domain.usecase.IniciarSesionUseCase
 import kotlinx.coroutines.launch
 
-// TODO: inyectar el caso de uso (Hilt/Factory) cuando se reemplace el repositorio fake.
 class LoginViewModel(
-    private val iniciarSesion: IniciarSesionUseCase = IniciarSesionUseCase(AuthRepositoryFake())
+    private val iniciarSesion: IniciarSesionUseCase =
+        IniciarSesionUseCase(AuthRepositoryFake())
 ) : ViewModel() {
 
     private val _estado = MutableLiveData<EstadoAuth>(EstadoAuth.Inactivo)
@@ -20,14 +21,32 @@ class LoginViewModel(
 
     fun ingresar(telefono: String, codigoComuna: String) {
         if (_estado.value is EstadoAuth.Cargando) return
+
         _estado.value = EstadoAuth.Cargando
+
         viewModelScope.launch {
             iniciarSesion(telefono, codigoComuna).fold(
-                onSuccess = { _estado.value = EstadoAuth.Exito(it) },
-                onFailure = {
-                    _estado.value = EstadoAuth.Error(
-                        (it as? AuthException)?.error ?: ErrorAuth.DESCONOCIDO
-                    )
+                onSuccess = {
+                    _estado.value = EstadoAuth.Exito(it)
+                },
+                onFailure = { error ->
+                    _estado.value = when {
+                        error is IllegalStateException &&
+                                error.message?.contains("desactivada", true) == true -> {
+                            EstadoAuth.ErrorPersonalizado(
+                                "Tu cuenta se encuentra desactivada. " +
+                                        "Comunícate con el administrador de la plataforma."
+                            )
+                        }
+
+                        error is AuthException -> {
+                            EstadoAuth.Error(error.error)
+                        }
+
+                        else -> {
+                            EstadoAuth.Error(ErrorAuth.DESCONOCIDO)
+                        }
+                    }
                 }
             )
         }

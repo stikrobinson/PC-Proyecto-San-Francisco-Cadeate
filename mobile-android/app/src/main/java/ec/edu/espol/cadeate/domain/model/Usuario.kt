@@ -5,5 +5,6 @@ data class Usuario(
     val nombre: String,
     val telefono: String,
     val codigoComuna: String,
-    val rol: Rol
+    val rol: Rol,
+    val activo: Boolean = true
 )

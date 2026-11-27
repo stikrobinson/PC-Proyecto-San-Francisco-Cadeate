@@ -41,6 +41,16 @@
         android:textColor="@color/texto"
         android:textSize="17sp"
         android:textStyle="bold"/>
+    <Button
+        android:id="@+id/btnAgregarCategoria"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="14dp"
+        android:text="+ Nueva categoría"
+        android:textAllCaps="false"
+        android:textSize="15sp"
+        android:textColor="@android:color/white"
+        android:backgroundTint="#005B99" />
 
     <ScrollView
         android:layout_width="match_parent"

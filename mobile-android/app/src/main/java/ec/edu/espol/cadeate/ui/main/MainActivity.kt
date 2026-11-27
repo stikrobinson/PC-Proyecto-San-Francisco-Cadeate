@@ -135,6 +135,7 @@ class MainActivity : AppCompatActivity() {
         R.id.nav_inicio -> HomeFragment()
         R.id.nav_reportar -> ReportarFragment()
         R.id.nav_reportes -> ReportesFragment()
+        R.id.nav_mapa -> MapaFragment()
         R.id.nav_usuarios -> UsuariosFragment()
         R.id.nav_categorias -> CategoriasFragment()
         R.id.nav_contenido -> ContenidoFragment()

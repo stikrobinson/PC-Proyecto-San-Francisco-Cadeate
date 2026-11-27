@@ -37,10 +37,21 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="18dp"
-        android:text="Publicaciones disponibles"
+        android:text="Publicaciones disponibles (4)"
         android:textColor="@color/texto"
         android:textSize="17sp"
         android:textStyle="bold"/>
+
+    <Button
+        android:id="@+id/btnAgregarContenido"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginTop="14dp"
+        android:text="+ Nueva publicación"
+        android:textAllCaps="false"
+        android:textSize="15sp"
+        android:textColor="@android:color/white"
+        android:backgroundTint="#005B99"/>
 
     <ScrollView
         android:layout_width="match_parent"

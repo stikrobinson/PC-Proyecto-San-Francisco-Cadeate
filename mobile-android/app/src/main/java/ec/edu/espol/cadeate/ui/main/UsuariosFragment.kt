@@ -8,13 +8,17 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.Fragment
 import ec.edu.espol.cadeate.R
 import ec.edu.espol.cadeate.data.repository.AuthRepositoryFake
 import ec.edu.espol.cadeate.domain.model.Rol
+import ec.edu.espol.cadeate.domain.model.Usuario
 
 class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
+
+    private val repositorio = AuthRepositoryFake()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -23,15 +27,36 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
         val spinner = view.findViewById<Spinner>(R.id.spFiltroRol)
         val contenedor = view.findViewById<LinearLayout>(R.id.contenedorUsuarios)
 
-        val usuarios = AuthRepositoryFake().obtenerUsuarios()
+        var usuarios = repositorio.obtenerUsuarios()
 
-        val roles = listOf("Todos los roles", "Ciudadano", "Comité", "Administrador")
+        val usuarioActual = (requireActivity() as MainActivity).usuario
+
+        val roles = listOf(
+            "Todos los roles",
+            "Ciudadano",
+            "Comité",
+            "Administrador"
+        )
 
         spinner.adapter = ArrayAdapter(
             requireContext(),
             android.R.layout.simple_spinner_dropdown_item,
             roles
         )
+
+        fun actualizarLista() {
+            usuarios = repositorio.obtenerUsuarios()
+        }
+
+        lateinit var mostrarOpcionesUsuario: (Usuario) -> Unit
+
+        fun nombreRol(rol: Rol): String {
+            return when (rol) {
+                Rol.CIUDADANO -> "Ciudadano"
+                Rol.COMITE -> "Comité"
+                Rol.ADMINISTRADOR -> "Administrador"
+            }
+        }
 
         fun mostrarUsuarios() {
             contenedor.removeAllViews()
@@ -62,6 +87,7 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
                     gravity = Gravity.CENTER
                     setPadding(12, 40, 12, 40)
                 }
+
                 contenedor.addView(vacio)
                 return
             }
@@ -70,13 +96,18 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
                 val tarjeta = LinearLayout(requireContext()).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
+
                     val espacio = (16 * resources.displayMetrics.density).toInt()
                     setPadding(espacio, espacio, espacio, espacio)
+
                     background = GradientDrawable().apply {
                         setColor(Color.WHITE)
                         cornerRadius = 28f
                         setStroke(1, Color.rgb(225, 232, 240))
                     }
+
+                    isClickable = true
+                    isFocusable = true
                 }
 
                 val inicial = TextView(requireContext()).apply {
@@ -85,13 +116,15 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
                     typeface = Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER
                     setTextColor(Color.rgb(0, 91, 153))
+
                     background = GradientDrawable().apply {
                         setColor(Color.rgb(220, 239, 255))
                         shape = GradientDrawable.OVAL
                     }
                 }
 
-                val avatarSize = (52 * resources.displayMetrics.density).toInt()
+                val avatarSize =
+                    (52 * resources.displayMetrics.density).toInt()
 
                 tarjeta.addView(
                     inicial,
@@ -116,22 +149,30 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
                     setTextColor(Color.rgb(91, 110, 132))
                 }
 
-                val nombreRol = when (usuario.rol) {
-                    Rol.CIUDADANO -> "Ciudadano"
-                    Rol.COMITE -> "Comité"
-                    Rol.ADMINISTRADOR -> "Administrador"
-                }
-
                 val rolTexto = TextView(requireContext()).apply {
-                    text = nombreRol
+                    text = nombreRol(usuario.rol)
                     textSize = 13f
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(Color.rgb(0, 91, 153))
                 }
 
+                val estadoTexto = TextView(requireContext()).apply {
+                    text = if (usuario.activo) "Cuenta activa" else "Cuenta desactivada"
+                    textSize = 12f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(
+                        if (usuario.activo) {
+                            Color.rgb(35, 130, 75)
+                        } else {
+                            Color.rgb(190, 60, 60)
+                        }
+                    )
+                }
+
                 datos.addView(nombre)
                 datos.addView(telefono)
                 datos.addView(rolTexto)
+                datos.addView(estadoTexto)
 
                 tarjeta.addView(
                     datos,
@@ -151,13 +192,177 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
                         bottomMargin = 12
                     }
                 )
+
+                tarjeta.setOnClickListener {
+                    mostrarOpcionesUsuario(usuario)
+                }
             }
         }
 
-        buscar.addTextChangedListener { mostrarUsuarios() }
+        fun refrescar() {
+            actualizarLista()
+            mostrarUsuarios()
+        }
+
+        fun cambiarRol(usuario: Usuario) {
+            val rolesDisponibles = listOf(
+                Rol.CIUDADANO,
+                Rol.COMITE,
+                Rol.ADMINISTRADOR
+            )
+
+            val nombresRoles = rolesDisponibles.map { nombreRol(it) }
+            val seleccionado = rolesDisponibles.indexOf(usuario.rol)
+
+            AlertDialog.Builder(requireContext())
+                .setTitle("Cambiar rol de ${usuario.nombre}")
+                .setSingleChoiceItems(
+                    nombresRoles.toTypedArray(),
+                    seleccionado
+                ) { dialog, posicion ->
+
+                    val nuevoRol = rolesDisponibles[posicion]
+
+                    val correcto = repositorio.actualizarRol(
+                        usuario.id,
+                        nuevoRol
+                    )
+
+                    if (correcto) {
+                        Toast.makeText(
+                            requireContext(),
+                            "Rol actualizado correctamente.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+
+                        refrescar()
+                    } else {
+                        Toast.makeText(
+                            requireContext(),
+                            "No se puede quitar el rol al último administrador activo.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+
+                    dialog.dismiss()
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
+
+        mostrarOpcionesUsuario = { usuario ->
+            val opciones = arrayOf(
+                "Cambiar rol",
+                if (usuario.activo) "Desactivar cuenta" else "Activar cuenta",
+                "Eliminar cuenta"
+            )
+
+            AlertDialog.Builder(requireContext())
+                .setTitle(usuario.nombre)
+                .setItems(opciones) { _, posicion ->
+
+                    when (posicion) {
+                        0 -> {
+                            if (usuario.id == usuarioActual.id) {
+                                Toast.makeText(
+                                    requireContext(),
+                                    "No puedes cambiar tu propio rol desde esta pantalla.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } else {
+                                cambiarRol(usuario)
+                            }
+                        }
+
+                        1 -> {
+                            if (usuario.id == usuarioActual.id) {
+                                Toast.makeText(
+                                    requireContext(),
+                                    "No puedes desactivar tu propia cuenta.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } else {
+                                val nuevoEstado = !usuario.activo
+
+                                val correcto = repositorio.cambiarEstado(
+                                    usuario.id,
+                                    nuevoEstado
+                                )
+
+                                if (correcto) {
+                                    Toast.makeText(
+                                        requireContext(),
+                                        if (nuevoEstado) {
+                                            "Cuenta activada."
+                                        } else {
+                                            "Cuenta desactivada."
+                                        },
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+
+                                    refrescar()
+                                } else {
+                                    Toast.makeText(
+                                        requireContext(),
+                                        "No puedes desactivar al último administrador activo.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
+
+                        2 -> {
+                            if (usuario.id == usuarioActual.id) {
+                                Toast.makeText(
+                                    requireContext(),
+                                    "No puedes eliminar tu propia cuenta.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            } else {
+                                AlertDialog.Builder(requireContext())
+                                    .setTitle("Eliminar cuenta")
+                                    .setMessage(
+                                        "¿Estás seguro de eliminar la cuenta de ${usuario.nombre}? Esta acción no se puede deshacer."
+                                    )
+                                    .setNegativeButton("Cancelar", null)
+                                    .setPositiveButton("Eliminar") { _, _ ->
+
+                                        val correcto = repositorio.eliminarUsuario(
+                                            usuario.id
+                                        )
+
+                                        if (correcto) {
+                                            Toast.makeText(
+                                                requireContext(),
+                                                "Usuario eliminado.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+
+                                            refrescar()
+                                        } else {
+                                            Toast.makeText(
+                                                requireContext(),
+                                                "No se puede eliminar al último administrador activo.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
+                                    .show()
+                            }
+                        }
+                    }
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
+
+        buscar.addTextChangedListener {
+            mostrarUsuarios()
+        }
 
         spinner.onItemSelectedListener =
             object : AdapterView.OnItemSelectedListener {
+
                 override fun onItemSelected(
                     parent: AdapterView<*>?,
                     view: View?,

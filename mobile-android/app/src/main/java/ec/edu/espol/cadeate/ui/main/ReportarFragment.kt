@@ -6,9 +6,11 @@ import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.location.LocationManager
 import android.os.Bundle
+import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.Switch
 import android.widget.TextView
@@ -41,11 +43,13 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
 
     private var ultimaLatitud: Double = -1.9312
     private var ultimaLongitud: Double = -80.7458
-    private var ultimaUbicacionTexto: String = "Comuna San Francisco de Cadeate (-1.9312, -80.7458)"
+    private var ultimaUbicacionTexto: String =
+        "Comuna San Francisco de Cadeate (-1.9312, -80.7458)"
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
+
         if (isGranted) {
             obtenerUbicacionYProcesar()
         } else {
@@ -54,6 +58,7 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                 "Permiso de ubicación denegado. Se registrará con ubicación por defecto.",
                 Toast.LENGTH_SHORT
             ).show()
+
             procesarGuardadoReporte()
         }
     }
@@ -64,9 +69,11 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
         reporteIdEdicion = arguments?.getInt("reporte_id_edicion")
             ?.takeIf { it != 0 }
 
+        tipoSeleccionado = null
+        gravedadSeleccionada = null
+
         val usuario = (requireActivity() as MainActivity).usuario
         val usuarioId = usuario.id
-        val codigoComuna = usuario.codigoComuna
 
         reporteViewModel = ViewModelProvider(
             this,
@@ -82,7 +89,8 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
         val swPersonasVulnerables =
             view.findViewById<Switch>(R.id.swPersonasVulnerables)
 
-        val containerPersonasVulnerables = swPersonasVulnerables.parent as? View
+        val containerPersonasVulnerables =
+            swPersonasVulnerables.parent as? View
 
         val etDescripcion =
             view.findViewById<EditText>(R.id.etDescripcion)
@@ -96,6 +104,9 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
             "Registrar reporte"
         }
 
+        // Generar dinámicamente las categorías disponibles
+        val botonesTipos = configurarTiposIncidente(view)
+
         // Cargar los datos del reporte cuando estamos editando
         reporteIdEdicion?.let { id ->
 
@@ -107,24 +118,22 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                         "No se encontró el reporte que deseas editar",
                         Toast.LENGTH_LONG
                     ).show()
+
                     return@cargarReporteParaEditar
                 }
 
-                val tipos = mapOf(
-                    "Inundación" to R.id.rbInundacion,
-                    "Deslizamiento" to R.id.rbDeslizamiento,
-                    "Incendio" to R.id.rbIncendio,
-                    "Accidente" to R.id.rbAccidente,
-                    "Vía bloqueada" to R.id.rbViaBloqueada,
-                    "Otro" to R.id.rbOtro
-                )
-
-                tipoSeleccionado = tipos[reporte.tipoIncidente]?.let {
-                    view.findViewById<RadioButton>(it)
+                // Buscar la categoría del reporte entre las opciones dinámicas
+                tipoSeleccionado = botonesTipos.firstOrNull {
+                    it.text.toString() == reporte.tipoIncidente
                 }
 
                 tipoSeleccionado?.isChecked = true
 
+                tipoSeleccionado?.let {
+                    actualizarEstiloTipo(it, true)
+                }
+
+                // Restaurar gravedad
                 val gravedades = mapOf(
                     "Bajo" to R.id.rbBajo,
                     "Medio" to R.id.rbMedio,
@@ -137,31 +146,14 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
 
                 gravedadSeleccionada?.isChecked = true
 
-                swPersonasVulnerables.isChecked = reporte.personasVulnerables
-                etDescripcion.setText(reporte.descripcion)
-            }
-        }
-
-        // Configurar selección del tipo de incidente
-        val idsTipos = listOf(
-            R.id.rbInundacion,
-            R.id.rbDeslizamiento,
-            R.id.rbIncendio,
-            R.id.rbAccidente,
-            R.id.rbViaBloqueada,
-            R.id.rbOtro
-        )
-        val botonesTipos = idsTipos.map { view.findViewById<RadioButton>(it) }
-
-        botonesTipos.forEach { boton ->
-            boton.setOnClickListener {
-                botonesTipos.forEach { otro ->
-                    otro.isChecked = false
-                    actualizarEstiloTipo(otro, false)
+                gravedadSeleccionada?.let {
+                    actualizarEstiloGravedad(it, true)
                 }
-                boton.isChecked = true
-                tipoSeleccionado = boton
-                actualizarEstiloTipo(boton, true)
+
+                swPersonasVulnerables.isChecked =
+                    reporte.personasVulnerables
+
+                etDescripcion.setText(reporte.descripcion)
             }
         }
 
@@ -171,65 +163,90 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
             R.id.rbMedio,
             R.id.rbAlto
         )
-        val botonesGravedad = idsGravedad.map { view.findViewById<RadioButton>(it) }
+
+        val botonesGravedad =
+            idsGravedad.map { view.findViewById<RadioButton>(it) }
 
         botonesGravedad.forEach { boton ->
+
             boton.setOnClickListener {
+
                 botonesGravedad.forEach { otro ->
                     otro.isChecked = false
                     actualizarEstiloGravedad(otro, false)
                 }
+
                 boton.isChecked = true
                 gravedadSeleccionada = boton
+
                 actualizarEstiloGravedad(boton, true)
             }
         }
 
         // Configurar feedback y click en toda el área para Personas Vulnerables
         containerPersonasVulnerables?.setOnClickListener {
-            swPersonasVulnerables.isChecked = !swPersonasVulnerables.isChecked
+            swPersonasVulnerables.isChecked =
+                !swPersonasVulnerables.isChecked
         }
 
         swPersonasVulnerables.setOnCheckedChangeListener { _, isChecked ->
+
             if (isChecked) {
-                containerPersonasVulnerables?.setBackgroundResource(R.drawable.bg_vulnerable_seleccionada)
+                containerPersonasVulnerables?.setBackgroundResource(
+                    R.drawable.bg_vulnerable_seleccionada
+                )
             } else {
-                containerPersonasVulnerables?.setBackgroundResource(R.drawable.bg_tarjeta_reporte)
+                containerPersonasVulnerables?.setBackgroundResource(
+                    R.drawable.bg_tarjeta_reporte
+                )
             }
         }
 
         // Configurar feedback para Descripción
-        etDescripcion.setBackgroundResource(R.drawable.bg_descripcion_normal)
+        etDescripcion.setBackgroundResource(
+            R.drawable.bg_descripcion_normal
+        )
 
         val actualizarEstiloDescripcion = {
+
             val hasFocus = etDescripcion.hasFocus()
             val hasText = etDescripcion.text.isNotEmpty()
+
             if (hasFocus || hasText) {
-                etDescripcion.setBackgroundResource(R.drawable.bg_descripcion_foco)
+                etDescripcion.setBackgroundResource(
+                    R.drawable.bg_descripcion_foco
+                )
             } else {
-                etDescripcion.setBackgroundResource(R.drawable.bg_descripcion_normal)
+                etDescripcion.setBackgroundResource(
+                    R.drawable.bg_descripcion_normal
+                )
             }
         }
 
-        etDescripcion.setOnFocusChangeListener { _, _ -> actualizarEstiloDescripcion() }
-        etDescripcion.doAfterTextChanged { actualizarEstiloDescripcion() }
+        etDescripcion.setOnFocusChangeListener { _, _ ->
+            actualizarEstiloDescripcion()
+        }
 
-        // Registrar / Actualizar incidente (solicitar permiso GPS primero)
+        etDescripcion.doAfterTextChanged {
+            actualizarEstiloDescripcion()
+        }
+
+        // Registrar / Actualizar incidente
         btnRegistrar.setOnClickListener {
 
             if (tipoSeleccionado == null || gravedadSeleccionada == null) {
+
                 Toast.makeText(
                     requireContext(),
                     "Selecciona el tipo de incidente y su gravedad",
                     Toast.LENGTH_SHORT
                 ).show()
+
                 return@setOnClickListener
             }
 
             // Solicitar ubicación GPS antes de guardar el reporte
             verificarYPedirPermisoUbicacion()
-
-
         }
 
         // Escuchar el resultado del registro
@@ -246,20 +263,33 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                 if (estado == "Reporte registrado correctamente") {
 
                     // Limpiar selección de tipo
-                    tipoSeleccionado?.let { actualizarEstiloTipo(it, false) }
+                    tipoSeleccionado?.let {
+                        actualizarEstiloTipo(it, false)
+                    }
+
                     tipoSeleccionado?.isChecked = false
                     tipoSeleccionado = null
 
                     // Limpiar selección de gravedad
-                    gravedadSeleccionada?.let { actualizarEstiloGravedad(it, false) }
+                    gravedadSeleccionada?.let {
+                        actualizarEstiloGravedad(it, false)
+                    }
+
                     gravedadSeleccionada?.isChecked = false
                     gravedadSeleccionada = null
 
                     swPersonasVulnerables.isChecked = false
-                    containerPersonasVulnerables?.setBackgroundResource(R.drawable.bg_tarjeta_reporte)
+
+                    containerPersonasVulnerables?.setBackgroundResource(
+                        R.drawable.bg_tarjeta_reporte
+                    )
 
                     etDescripcion.text.clear()
-                    etDescripcion.setBackgroundResource(R.drawable.bg_descripcion_normal)
+
+                    etDescripcion.setBackgroundResource(
+                        R.drawable.bg_descripcion_normal
+                    )
+
                     actualizarFechaHoraUI()
                 }
 
@@ -268,26 +298,154 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
         }
     }
 
+    // Conversión de dp a píxeles
+    private fun dp(valor: Int): Int {
+        return (valor * resources.displayMetrics.density).toInt()
+    }
+
+    // Generar las categorías dinámicamente
+    private fun configurarTiposIncidente(
+        view: View
+    ): List<RadioButton> {
+
+        val grupo =
+            view.findViewById<LinearLayout>(R.id.rgTipoIncidente)
+
+        grupo.removeAllViews()
+
+        val categorias = CategoriasTemporales.categorias.toList()
+        val botones = mutableListOf<RadioButton>()
+
+        categorias.chunked(2).forEachIndexed { indiceFila, filaCategorias ->
+
+            val fila = LinearLayout(requireContext()).apply {
+
+                orientation = LinearLayout.HORIZONTAL
+
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+
+                    if (indiceFila > 0) {
+                        topMargin = dp(10)
+                    }
+                }
+            }
+
+            filaCategorias.forEachIndexed { indice, categoria ->
+
+                val boton = RadioButton(requireContext()).apply {
+
+                    id = View.generateViewId()
+                    text = categoria
+                    textSize = 16f
+                    gravity = Gravity.CENTER
+
+                    setButtonDrawable(null)
+
+                    setTextColor(
+                        ContextCompat.getColor(
+                            requireContext(),
+                            R.color.texto
+                        )
+                    )
+
+                    setBackgroundResource(
+                        R.drawable.bg_opcion_reporte
+                    )
+                }
+
+                val parametros = if (filaCategorias.size == 1) {
+
+                    LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(76)
+                    )
+
+                } else {
+
+                    LinearLayout.LayoutParams(
+                        0,
+                        dp(76),
+                        1f
+                    ).apply {
+
+                        if (indice == 0) {
+                            marginEnd = dp(8)
+                        } else {
+                            marginStart = dp(8)
+                        }
+                    }
+                }
+
+                boton.layoutParams = parametros
+
+                fila.addView(boton)
+                botones.add(boton)
+
+                boton.setOnClickListener {
+
+                    // Desmarcar las demás categorías
+                    botones.forEach { otro ->
+                        otro.isChecked = false
+                        actualizarEstiloTipo(otro, false)
+                    }
+
+                    // Marcar la categoría seleccionada
+                    boton.isChecked = true
+                    tipoSeleccionado = boton
+
+                    actualizarEstiloTipo(boton, true)
+                }
+            }
+
+            grupo.addView(fila)
+        }
+
+        return botones
+    }
+
+    // Actualizar fecha, hora y ubicación
     private fun actualizarFechaHoraUI() {
+
         val ahora = Date()
-        val formatoFecha = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-        val formatoHora = SimpleDateFormat("HH:mm", Locale.getDefault())
+
+        val formatoFecha =
+            SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
+
+        val formatoHora =
+            SimpleDateFormat("HH:mm", Locale.getDefault())
 
         tvFechaAuto.text = formatoFecha.format(ahora)
         tvHoraAuto.text = formatoHora.format(ahora)
         tvUbicacionAuto.text = ultimaUbicacionTexto
     }
 
+    // Verificar y solicitar permiso GPS
     private fun verificarYPedirPermisoUbicacion() {
+
         val contexto = requireContext()
         val permisoFin = Manifest.permission.ACCESS_FINE_LOCATION
 
-        if (ContextCompat.checkSelfPermission(contexto, permisoFin) == PackageManager.PERMISSION_GRANTED) {
+        if (
+            ContextCompat.checkSelfPermission(
+                contexto,
+                permisoFin
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+
             obtenerUbicacionYProcesar()
+
         } else {
+
             AlertDialog.Builder(contexto)
                 .setTitle("Uso de ubicación GPS")
-                .setMessage("Necesitamos acceder a tu ubicación GPS para adjuntar automáticamente las coordenadas del incidente y facilitar la respuesta de los equipos de emergencia.")
+                .setMessage(
+                    "Necesitamos acceder a tu ubicación GPS para adjuntar " +
+                            "automáticamente las coordenadas del incidente y facilitar " +
+                            "la respuesta de los equipos de emergencia."
+                )
                 .setPositiveButton("Continuar") { _, _ ->
                     requestPermissionLauncher.launch(permisoFin)
                 }
@@ -296,27 +454,45 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
         }
     }
 
+    // Obtener ubicación
     private fun obtenerUbicacionYProcesar() {
+
         try {
-            val locationManager = requireContext().getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            val location = locationManager.getLastKnownLocation(LocationManager.GPS_PROVIDER)
-                ?: locationManager.getLastKnownLocation(LocationManager.NETWORK_PROVIDER)
+
+            val locationManager =
+                requireContext().getSystemService(
+                    Context.LOCATION_SERVICE
+                ) as LocationManager
+
+            val location =
+                locationManager.getLastKnownLocation(
+                    LocationManager.GPS_PROVIDER
+                ) ?: locationManager.getLastKnownLocation(
+                    LocationManager.NETWORK_PROVIDER
+                )
 
             if (location != null) {
+
                 ultimaLatitud = location.latitude
                 ultimaLongitud = location.longitude
-                ultimaUbicacionTexto = "Comuna San Francisco de Cadeate (%.4f, %.4f)".format(ultimaLatitud, ultimaLongitud)
+
+                ultimaUbicacionTexto =
+                    "Comuna San Francisco de Cadeate (%.4f, %.4f)"
+                        .format(ultimaLatitud, ultimaLongitud)
             }
+
         } catch (_: SecurityException) {
             // Ignorar
         }
 
         tvUbicacionAuto.text = ultimaUbicacionTexto
+
         procesarGuardadoReporte()
     }
 
-    
+    // Guardar o actualizar reporte
     private fun procesarGuardadoReporte() {
+
         val swPersonasVulnerables =
             view?.findViewById<Switch>(R.id.swPersonasVulnerables)
 
@@ -331,12 +507,17 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
 
         val tipo = tipoSeleccionado!!.text.toString()
         val gravedad = gravedadSeleccionada!!.text.toString()
-        val vulnerables = swPersonasVulnerables?.isChecked ?: false
-        val descripcion = etDescripcion?.text.toString().trim()
+
+        val vulnerables =
+            swPersonasVulnerables?.isChecked ?: false
+
+        val descripcion =
+            etDescripcion?.text.toString().trim()
 
         val idEdicion = reporteIdEdicion
 
         if (idEdicion != null) {
+
             btnRegistrar?.isEnabled = false
 
             reporteViewModel.actualizarReporteBorrador(
@@ -346,17 +527,23 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                 personasVulnerables = vulnerables,
                 descripcion = descripcion
             ) { exitoso ->
+
                 btnRegistrar?.isEnabled = true
 
                 if (exitoso) {
+
                     Toast.makeText(
                         requireContext(),
                         "Reporte actualizado correctamente",
                         Toast.LENGTH_SHORT
                     ).show()
 
-                    requireActivity().onBackPressedDispatcher.onBackPressed()
+                    requireActivity()
+                        .onBackPressedDispatcher
+                        .onBackPressed()
+
                 } else {
+
                     Toast.makeText(
                         requireContext(),
                         "No se pudo actualizar el reporte",
@@ -364,7 +551,9 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                     ).show()
                 }
             }
+
         } else {
+
             val reporte = Reporte(
                 tipoIncidente = tipo,
                 gravedad = gravedad,
@@ -388,55 +577,112 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
         }
     }
 
+    // Estilo de categoría seleccionada
+    private fun actualizarEstiloTipo(
+        boton: RadioButton,
+        seleccionado: Boolean
+    ) {
 
-    private fun actualizarEstiloTipo(boton: RadioButton, seleccionado: Boolean) {
         if (seleccionado) {
-            boton.setBackgroundResource(R.drawable.bg_opcion_seleccionada)
-            boton.setTextColor(ContextCompat.getColor(requireContext(), R.color.azul_primario))
+
+            boton.setBackgroundResource(
+                R.drawable.bg_opcion_seleccionada
+            )
+
+            boton.setTextColor(
+                ContextCompat.getColor(
+                    requireContext(),
+                    R.color.azul_primario
+                )
+            )
+
             boton.setTypeface(null, Typeface.BOLD)
+
         } else {
-            boton.setBackgroundResource(R.drawable.bg_opcion_reporte)
-            boton.setTextColor(ContextCompat.getColor(requireContext(), R.color.texto))
+
+            boton.setBackgroundResource(
+                R.drawable.bg_opcion_reporte
+            )
+
+            boton.setTextColor(
+                ContextCompat.getColor(
+                    requireContext(),
+                    R.color.texto
+                )
+            )
+
             boton.setTypeface(null, Typeface.NORMAL)
         }
     }
 
-    private fun actualizarEstiloGravedad(boton: RadioButton, seleccionado: Boolean) {
+    // Estilo de gravedad seleccionada
+    private fun actualizarEstiloGravedad(
+        boton: RadioButton,
+        seleccionado: Boolean
+    ) {
+
         val drawableRes: Int
         val colorRes: Int
 
         if (seleccionado) {
+
             when (boton.id) {
+
                 R.id.rbBajo -> {
                     drawableRes = R.drawable.bg_opcion_bajo
                     colorRes = R.color.verde
                 }
+
                 R.id.rbMedio -> {
                     drawableRes = R.drawable.bg_opcion_medio
                     colorRes = R.color.naranja
                 }
+
                 R.id.rbAlto -> {
                     drawableRes = R.drawable.bg_opcion_alto
                     colorRes = R.color.rojo
                 }
+
                 else -> {
                     drawableRes = R.drawable.bg_opcion_seleccionada
                     colorRes = R.color.azul_primario
                 }
             }
+
             boton.setBackgroundResource(drawableRes)
-            boton.setTextColor(ContextCompat.getColor(requireContext(), colorRes))
+
+            boton.setTextColor(
+                ContextCompat.getColor(
+                    requireContext(),
+                    colorRes
+                )
+            )
+
             boton.setTypeface(null, Typeface.BOLD)
+
         } else {
-            boton.setBackgroundResource(R.drawable.bg_opcion_reporte)
-            boton.setTextColor(ContextCompat.getColor(requireContext(), R.color.texto))
+
+            boton.setBackgroundResource(
+                R.drawable.bg_opcion_reporte
+            )
+
+            boton.setTextColor(
+                ContextCompat.getColor(
+                    requireContext(),
+                    R.color.texto
+                )
+            )
+
             boton.setTypeface(null, Typeface.NORMAL)
         }
     }
 
     companion object {
+
         fun nuevaParaEditar(reporteId: Int): ReportarFragment {
+
             return ReportarFragment().apply {
+
                 arguments = Bundle().apply {
                     putInt("reporte_id_edicion", reporteId)
                 }

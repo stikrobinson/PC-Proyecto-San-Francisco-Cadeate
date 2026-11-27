@@ -30,4 +30,5 @@ data class ReporteEntity(
     @ColumnInfo(defaultValue = "0.0")
     val longitud: Double = 0.0,
     @ColumnInfo(defaultValue = "''")
-    val ubicacionTexto: String = ""
+    val ubicacionTexto: String = "",
+)
