@@ -48,7 +48,7 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
             usuarios = repositorio.obtenerUsuarios()
         }
 
-        lateinit var mostrarOpcionesUsuario: (Usuario) -> Unit
+        lateinit var mostrarOpcionesUsuario: (Usuario, View) -> Unit
 
         fun nombreRol(rol: Rol): String {
             return when (rol) {
@@ -183,6 +183,27 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
                     )
                 )
 
+                val opciones = TextView(requireContext()).apply {
+                    text = "⋮"
+                    textSize = 28f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.rgb(91, 110, 132))
+                    setPadding(8, 0, 8, 0)
+                    contentDescription = "Opciones de ${usuario.nombre}"
+                }
+
+                tarjeta.addView(
+                    opciones,
+                    LinearLayout.LayoutParams(
+                        (32 * resources.displayMetrics.density).toInt(),
+                        LinearLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+
+                opciones.setOnClickListener { ancla ->
+                    mostrarOpcionesUsuario(usuario, ancla)
+                }
+
                 contenedor.addView(
                     tarjeta,
                     LinearLayout.LayoutParams(
@@ -192,10 +213,6 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
                         bottomMargin = 12
                     }
                 )
-
-                tarjeta.setOnClickListener {
-                    mostrarOpcionesUsuario(usuario)
-                }
             }
         }
 
@@ -250,110 +267,113 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
                 .show()
         }
 
-        mostrarOpcionesUsuario = { usuario ->
-            val opciones = arrayOf(
-                "Cambiar rol",
-                if (usuario.activo) "Desactivar cuenta" else "Activar cuenta",
-                "Eliminar cuenta"
+
+        mostrarOpcionesUsuario = { usuario, ancla ->
+
+            val menu = PopupMenu(requireContext(), ancla)
+
+            menu.menu.add("Cambiar rol")
+            menu.menu.add(
+                if (usuario.activo) "Desactivar cuenta" else "Activar cuenta"
             )
+            menu.menu.add("Eliminar cuenta")
 
-            AlertDialog.Builder(requireContext())
-                .setTitle(usuario.nombre)
-                .setItems(opciones) { _, posicion ->
+            menu.setOnMenuItemClickListener { item ->
 
-                    when (posicion) {
-                        0 -> {
-                            if (usuario.id == usuarioActual.id) {
-                                Toast.makeText(
-                                    requireContext(),
-                                    "No puedes cambiar tu propio rol desde esta pantalla.",
-                                    Toast.LENGTH_LONG
-                                ).show()
-                            } else {
-                                cambiarRol(usuario)
-                            }
+                when (item.title.toString()) {
+
+                    "Cambiar rol" -> {
+                        if (usuario.id == usuarioActual.id) {
+                            Toast.makeText(
+                                requireContext(),
+                                "No puedes cambiar tu propio rol desde esta pantalla.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            cambiarRol(usuario)
                         }
+                    }
 
-                        1 -> {
-                            if (usuario.id == usuarioActual.id) {
+                    "Desactivar cuenta", "Activar cuenta" -> {
+                        if (usuario.id == usuarioActual.id) {
+                            Toast.makeText(
+                                requireContext(),
+                                "No puedes desactivar tu propia cuenta.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            val nuevoEstado = !usuario.activo
+
+                            val correcto = repositorio.cambiarEstado(
+                                usuario.id,
+                                nuevoEstado
+                            )
+
+                            if (correcto) {
                                 Toast.makeText(
                                     requireContext(),
-                                    "No puedes desactivar tu propia cuenta.",
-                                    Toast.LENGTH_LONG
+                                    if (nuevoEstado) {
+                                        "Cuenta activada."
+                                    } else {
+                                        "Cuenta desactivada."
+                                    },
+                                    Toast.LENGTH_SHORT
                                 ).show()
+
+                                refrescar()
                             } else {
-                                val nuevoEstado = !usuario.activo
-
-                                val correcto = repositorio.cambiarEstado(
-                                    usuario.id,
-                                    nuevoEstado
-                                )
-
-                                if (correcto) {
-                                    Toast.makeText(
-                                        requireContext(),
-                                        if (nuevoEstado) {
-                                            "Cuenta activada."
-                                        } else {
-                                            "Cuenta desactivada."
-                                        },
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-
-                                    refrescar()
-                                } else {
-                                    Toast.makeText(
-                                        requireContext(),
-                                        "No puedes desactivar al último administrador activo.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            }
-                        }
-
-                        2 -> {
-                            if (usuario.id == usuarioActual.id) {
                                 Toast.makeText(
                                     requireContext(),
-                                    "No puedes eliminar tu propia cuenta.",
+                                    "No puedes desactivar al último administrador activo.",
                                     Toast.LENGTH_LONG
                                 ).show()
-                            } else {
-                                AlertDialog.Builder(requireContext())
-                                    .setTitle("Eliminar cuenta")
-                                    .setMessage(
-                                        "¿Estás seguro de eliminar la cuenta de ${usuario.nombre}? Esta acción no se puede deshacer."
-                                    )
-                                    .setNegativeButton("Cancelar", null)
-                                    .setPositiveButton("Eliminar") { _, _ ->
-
-                                        val correcto = repositorio.eliminarUsuario(
-                                            usuario.id
-                                        )
-
-                                        if (correcto) {
-                                            Toast.makeText(
-                                                requireContext(),
-                                                "Usuario eliminado.",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-
-                                            refrescar()
-                                        } else {
-                                            Toast.makeText(
-                                                requireContext(),
-                                                "No se puede eliminar al último administrador activo.",
-                                                Toast.LENGTH_LONG
-                                            ).show()
-                                        }
-                                    }
-                                    .show()
                             }
                         }
                     }
+
+                    "Eliminar cuenta" -> {
+                        if (usuario.id == usuarioActual.id) {
+                            Toast.makeText(
+                                requireContext(),
+                                "No puedes eliminar tu propia cuenta.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else {
+                            AlertDialog.Builder(requireContext())
+                                .setTitle("Eliminar cuenta")
+                                .setMessage(
+                                    "¿Estás seguro de eliminar la cuenta de ${usuario.nombre}? Esta acción no se puede deshacer."
+                                )
+                                .setNegativeButton("Cancelar", null)
+                                .setPositiveButton("Eliminar") { _, _ ->
+
+                                    val correcto = repositorio.eliminarUsuario(
+                                        usuario.id
+                                    )
+
+                                    if (correcto) {
+                                        Toast.makeText(
+                                            requireContext(),
+                                            "Usuario eliminado.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+
+                                        refrescar()
+                                    } else {
+                                        Toast.makeText(
+                                            requireContext(),
+                                            "No se puede eliminar al último administrador activo.",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    }
+                                }
+                                .show()
+                        }
+                    }
                 }
-                .setNegativeButton("Cancelar", null)
-                .show()
+                true
+            }
+            menu.show()
         }
 
         buscar.addTextChangedListener {

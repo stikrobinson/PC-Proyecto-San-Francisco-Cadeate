@@ -313,7 +313,7 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
 
         grupo.removeAllViews()
 
-        val categorias = CategoriasTemporales.categorias.toList()
+        val categorias = CategoriasTemporales.obtenerActivas()
         val botones = mutableListOf<RadioButton>()
 
         categorias.chunked(2).forEachIndexed { indiceFila, filaCategorias ->
