@@ -60,6 +60,13 @@ class IncidenteComunitarioSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class IncidenteRecepcionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Incidente
+        fields = ("id_incidente", "fecha_hora", "estado")
+        read_only_fields = fields
+
+
 class IncidentePropioSerializer(IncidenteComunitarioSerializer):
     latitud = serializers.FloatField(
         source="ubicacion.y", read_only=True, allow_null=True,

@@ -28,6 +28,7 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Añadido
 
+- **backend:** confirmación de recepción y consulta privada del estado por UUID (05-025, RN-29).
 - **backend:** consulta autenticada de las publicaciones preventivas activas para todos los roles (05-024, RF-07 y RN-24).
 - **backend:** gestión administrativa de publicaciones preventivas, con opción de ocultarlas (05-023, CU-04 y RN-23 a RN-25).
 - **backend:** gestión administrativa de categorías con altas, edición, activación y eliminación de categorías sin incidentes (05-022, RN-09).

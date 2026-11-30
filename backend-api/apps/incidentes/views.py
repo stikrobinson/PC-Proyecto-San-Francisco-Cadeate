@@ -1,6 +1,7 @@
 from django.db.models import Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from rest_framework import generics, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.parsers import JSONParser, MultiPartParser
@@ -18,6 +19,7 @@ from .serializers import (
     IncidenteFiltrosSerializer,
     IncidenteModeracionSerializer,
     IncidentePropioSerializer,
+    IncidenteRecepcionSerializer,
 )
 from .services import moderar_incidente, registrar_incidente
 
@@ -70,7 +72,26 @@ class IncidenteComunidadView(generics.ListCreateAPIView):
         return Response(
             IncidentePropioSerializer(incidente).data,
             status=status.HTTP_201_CREATED if creado else status.HTTP_200_OK,
+            headers={
+                "Location": reverse("incidentes:recepcion", args=[incidente.pk]),
+                "Cache-Control": "private, no-store",
+            },
         )
+
+
+class IncidenteRecepcionView(generics.RetrieveAPIView):
+    lookup_field = "id_incidente"
+    serializer_class = IncidenteRecepcionSerializer
+
+    def get_queryset(self):
+        return Incidente.objects.filter(creador=self.request.user).only(
+            "id_incidente", "fecha_hora", "estado",
+        )
+
+    def retrieve(self, request, *args, **kwargs):
+        respuesta = super().retrieve(request, *args, **kwargs)
+        respuesta["Cache-Control"] = "private, no-store"
+        return respuesta
 
 
 class IncidenteDetalleView(generics.RetrieveAPIView):

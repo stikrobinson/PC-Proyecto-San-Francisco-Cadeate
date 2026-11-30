@@ -12,6 +12,7 @@ from .views import (
     IncidenteModeracionView,
     IncidentePendienteListaView,
     IncidentePropioListaView,
+    IncidenteRecepcionView,
 )
 
 app_name = "incidentes"
@@ -42,6 +43,10 @@ urlpatterns = [
         "incidentes/<uuid:id_incidente>/validacion/",
         IncidenteModeracionView.as_view(),
         name="validacion",
+    ),
+    path(
+        "incidentes/<uuid:id_incidente>/recepcion/",
+        IncidenteRecepcionView.as_view(), name="recepcion",
     ),
     path(
         "incidentes/<uuid:id_incidente>/foto/",
