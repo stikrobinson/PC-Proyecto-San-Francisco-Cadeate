@@ -136,6 +136,20 @@ class UsuarioRegistroTests(APITestCase):
             ).exists()
         )
 
+    def test_rechaza_telefono_invalido(self):
+        datos = {**self.datos_usuario, "telefono": "12345"}
+        respuesta = self.client.post(self.url, datos, format="json")
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("telefono", respuesta.data)
+
+    def test_dos_formatos_del_mismo_numero_no_crean_dos_cuentas(self):
+        datos = {**self.datos_usuario, "telefono": "+593991234567"}
+        respuesta = self.client.post(self.url, datos, format="json")
+        self.assertEqual(respuesta.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(respuesta.data["telefono"], "0991234567")
+        respuesta = self.client.post(self.url, self.datos_usuario, format="json")
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+
 
 @override_settings(CODIGO_COMUNA="COMUNA-PRUEBA")
 class SesionTests(APITestCase):
