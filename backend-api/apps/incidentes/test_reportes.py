@@ -97,6 +97,17 @@ class ReportesTests(APITestCase):
         self.assertTrue(respuesta.data["tiene_foto"])
         self.assertNotIn("foto_ruta", respuesta.data)
 
+    def test_categoria_inactiva_rechaza_envios_nuevos_y_permite_reintento(self):
+        self.assertEqual(self.crear_reporte().status_code, status.HTTP_201_CREATED)
+        self.categoria.activa = False
+        self.categoria.save(update_fields=["activa"])
+        self.assertEqual(self.crear_reporte().status_code, status.HTTP_200_OK)
+        respuesta = self.crear_reporte(id_incidente=str(uuid4()))
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("id_categoria", respuesta.data)
+        self.assertEqual(Incidente.objects.count(), 1)
+        self.assertEqual(len(self.archivos()), 1)
+
     def test_rechaza_datos_invalidos_antes_de_guardar(self):
         campos = (
             ("id_incidente", "uuid-invalido"),

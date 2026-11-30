@@ -25,7 +25,7 @@ ESTADOS_COMUNITARIOS = (Incidente.Estado.VALIDADO, Incidente.Estado.ATENDIDO)
 
 
 class CategoriaIncidenteListaView(generics.ListAPIView):
-    queryset = CategoriaIncidente.objects.all()
+    queryset = CategoriaIncidente.objects.filter(activa=True)
     serializer_class = CategoriaIncidenteSerializer
     pagination_class = None
 

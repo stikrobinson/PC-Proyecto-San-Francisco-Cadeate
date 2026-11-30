@@ -28,6 +28,7 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Añadido
 
+- **backend:** gestión administrativa de categorías con altas, edición, activación y eliminación de categorías sin incidentes (05-022, RN-09).
 - **backend:** consulta administrativa de usuarios, asignación de roles y control de acceso de cuentas (05-021, RN-05 y RN-06).
 - **backend:** último validador e historial de cambios de estado y gravedad registrados en la misma transacción (05-020, CU-03).
 - **backend:** ajuste de gravedad y transición a atendido desde la API del Comité (05-019, RF-08, RN-15 y RN-16).

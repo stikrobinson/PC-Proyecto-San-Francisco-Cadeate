@@ -40,6 +40,14 @@ def registrar_incidente(
                     "La cuenta de la sesión ya no está disponible."
                 )
 
+            categoria_actual = CategoriaIncidente.objects.select_for_update().filter(
+                pk=categoria.pk,
+            ).first()
+            if categoria_actual is None:
+                raise serializers.ValidationError(
+                    {"id_categoria": "La categoría ya no está disponible."},
+                )
+
             # MySQL representa el antimeridiano en el intervalo (-180, 180].
             punto = Point(180.0 if longitud == -180 else longitud, latitud, srid=4326)
             incidente, creado = Incidente.objects.get_or_create(
@@ -55,6 +63,10 @@ def registrar_incidente(
                 raise UUIDIncidenteEnUso()
 
             if creado:
+                if not categoria_actual.activa:
+                    raise serializers.ValidationError(
+                        {"id_categoria": "La categoría ya no está disponible."},
+                    )
                 foto_guardada = incidente.foto_ruta
                 foto_guardada.save(f"{uuid4().hex}.{extension}", archivo, save=False)
                 incidente.save(update_fields=["foto_ruta"])

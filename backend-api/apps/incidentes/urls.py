@@ -1,5 +1,9 @@
 from django.urls import path
 
+from .admin_categorias import (
+    CategoriaAdministracionDetalleView,
+    CategoriaAdministracionListaView,
+)
 from .views import (
     CategoriaIncidenteListaView,
     IncidenteComunidadView,
@@ -14,6 +18,14 @@ app_name = "incidentes"
 
 urlpatterns = [
     path("categorias/", CategoriaIncidenteListaView.as_view(), name="categorias"),
+    path(
+        "admin/categorias/", CategoriaAdministracionListaView.as_view(),
+        name="categorias-admin",
+    ),
+    path(
+        "admin/categorias/<int:id_categoria>/",
+        CategoriaAdministracionDetalleView.as_view(), name="categoria-admin",
+    ),
     path("incidentes/", IncidenteComunidadView.as_view(), name="comunidad"),
     path("incidentes/mios/", IncidentePropioListaView.as_view(), name="mios"),
     path(
