@@ -4,15 +4,14 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ec.edu.espol.cadeate.data.repository.AuthRepositoryFake
+import ec.edu.espol.cadeate.data.repository.AuthRepositoryApi
 import ec.edu.espol.cadeate.domain.model.AuthException
 import ec.edu.espol.cadeate.domain.model.ErrorAuth
 import ec.edu.espol.cadeate.domain.usecase.RegistrarUsuarioUseCase
 import kotlinx.coroutines.launch
 
-// TODO: inyectar el caso de uso (Hilt/Factory) cuando se reemplace el repositorio fake.
 class RegistroViewModel(
-    private val registrarUsuario: RegistrarUsuarioUseCase = RegistrarUsuarioUseCase(AuthRepositoryFake())
+    private val registrarUsuario: RegistrarUsuarioUseCase = RegistrarUsuarioUseCase(AuthRepositoryApi())
 ) : ViewModel() {
 
     private val _estado = MutableLiveData<EstadoAuth>(EstadoAuth.Inactivo)

@@ -7,12 +7,17 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.commit
+import androidx.lifecycle.lifecycleScope
 import ec.edu.espol.cadeate.R
+import ec.edu.espol.cadeate.data.remote.ApiException
+import ec.edu.espol.cadeate.data.remote.CadeateApi
+import ec.edu.espol.cadeate.data.remote.resultadoApi
 import ec.edu.espol.cadeate.databinding.ActivityMainBinding
 import ec.edu.espol.cadeate.domain.model.Rol
 import ec.edu.espol.cadeate.domain.model.Usuario
 import ec.edu.espol.cadeate.ui.bienvenida.BienvenidaActivity
 import ec.edu.espol.cadeate.util.SesionManager
+import kotlinx.coroutines.launch
 
 /**
  * Contenedor de la pantalla principal. La barra inferior cambia según el rol
@@ -24,6 +29,7 @@ class MainActivity : AppCompatActivity() {
 
     lateinit var usuario: Usuario
         private set
+    val api get() = CadeateApi(requireNotNull(usuario.token))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,6 +63,26 @@ class MainActivity : AppCompatActivity() {
         } else {
             mostrarTituloDeTab()
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::usuario.isInitialized) return
+        lifecycleScope.launch {
+            resultadoApi { api.objeto("auth/perfil/") }.onFailure { error ->
+                if (error is ApiException && error.status == 401) cerrarSesionVencida()
+            }
+        }
+    }
+
+    fun cerrarSesionVencida() {
+        if (isFinishing) return
+        SesionManager(this).cerrar()
+        startActivity(
+            Intent(this, BienvenidaActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        finish()
     }
 
     /** Llamado por las tarjetas de la pantalla principal. */

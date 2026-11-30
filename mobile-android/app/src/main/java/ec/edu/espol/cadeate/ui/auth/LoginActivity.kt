@@ -24,7 +24,7 @@ class LoginActivity : AppCompatActivity() {
 
         binding.btnIngresar.setOnClickListener { ingresar() }
 
-        binding.etCodigo.setOnEditorActionListener { _, actionId, _ ->
+        binding.etPassword.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 ingresar()
                 true
@@ -48,7 +48,8 @@ class LoginActivity : AppCompatActivity() {
 
         viewModel.ingresar(
             binding.etTelefono.text?.toString().orEmpty(),
-            binding.etCodigo.text?.toString().orEmpty()
+            binding.etCodigo.text?.toString().orEmpty(),
+            binding.etPassword.text?.toString().orEmpty()
         )
     }
 

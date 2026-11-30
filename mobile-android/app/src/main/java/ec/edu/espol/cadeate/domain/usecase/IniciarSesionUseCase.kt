@@ -7,7 +7,9 @@ import ec.edu.espol.cadeate.domain.repository.AuthRepository
 
 class IniciarSesionUseCase(private val repositorio: AuthRepository) {
 
-    suspend operator fun invoke(telefono: String, codigoComuna: String): Result<Usuario> {
+    suspend operator fun invoke(
+        telefono: String, codigoComuna: String, password: String = ""
+    ): Result<Usuario> {
         val tel = telefono.trim()
         val codigo = codigoComuna.trim()
         if (!ValidacionesAuth.telefonoValido(tel)) {
@@ -16,6 +18,6 @@ class IniciarSesionUseCase(private val repositorio: AuthRepository) {
         if (codigo.isEmpty()) {
             return Result.failure(AuthException(ErrorAuth.CODIGO_VACIO))
         }
-        return repositorio.iniciarSesion(tel, codigo)
+        return repositorio.iniciarSesion(tel, codigo, password)
     }
 }
