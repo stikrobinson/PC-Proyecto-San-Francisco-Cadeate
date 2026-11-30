@@ -242,11 +242,12 @@ class ReportesTests(APITestCase):
         self.assertEqual(respuesta.data["count"], 1)
         reporte = respuesta.data["results"][0]
         self.assertEqual(reporte["id_incidente"], str(visible.pk))
+        self.assertEqual(reporte["categoria_nombre"], self.categoria.nombre)
         self.assertEqual(
             set(reporte),
             {
                 "id_incidente", "id_categoria", "fecha_hora", "gravedad",
-                "afecta_vulnerables", "estado",
+                "afecta_vulnerables", "estado", "categoria_nombre",
             },
         )
         recibidos = self.client.get(self.url, {"estado": "recibido"})
