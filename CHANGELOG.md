@@ -28,6 +28,8 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Añadido
 
+- **mobile:** inicia sesión y conecta las pantallas administrativas con la API. Los reportes con fotografía y GPS se sincronizan por UUID con WorkManager, y el Comité puede revisar sus pendientes (RF-01 a RF-05, RF-07 y CU-03).
+- **backend:** documentación del contrato REST y prueba integrada de los tres roles (05-027).
 - **backend:** bandeja opcional de cambios de estado de reportes propios (05-026, RN-28).
 - **backend:** confirmación de recepción y consulta privada del estado por UUID (05-025, RN-29).
 - **backend:** consulta autenticada de las publicaciones preventivas activas para todos los roles (05-024, RF-07 y RN-24).
