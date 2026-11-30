@@ -28,6 +28,7 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Añadido
 
+- **backend:** bandeja opcional de cambios de estado de reportes propios (05-026, RN-28).
 - **backend:** confirmación de recepción y consulta privada del estado por UUID (05-025, RN-29).
 - **backend:** consulta autenticada de las publicaciones preventivas activas para todos los roles (05-024, RF-07 y RN-24).
 - **backend:** gestión administrativa de publicaciones preventivas, con opción de ocultarlas (05-023, CU-04 y RN-23 a RN-25).

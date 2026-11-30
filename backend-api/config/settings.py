@@ -61,6 +61,9 @@ INSTALLED_APPS = [
 
 
 CODIGO_COMUNA = os.getenv("CODIGO_COMUNA", "")
+INCIDENTE_NOTIFICACIONES = os.getenv("INCIDENTE_NOTIFICACIONES", "").lower() in {
+    "1", "true", "yes", "on",
+}
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [

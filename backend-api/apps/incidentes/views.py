@@ -1,4 +1,5 @@
-from django.db.models import Q
+from django.conf import settings
+from django.db.models import F, Q
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -8,7 +9,7 @@ from rest_framework.parsers import JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import CategoriaIncidente, Incidente
+from .models import CategoriaIncidente, Incidente, IncidenteAuditoria
 from .permissions import EsComite, es_comite
 from .serializers import (
     CategoriaIncidenteSerializer,
@@ -18,6 +19,7 @@ from .serializers import (
     IncidenteDetallePrivadoSerializer,
     IncidenteFiltrosSerializer,
     IncidenteModeracionSerializer,
+    IncidenteNotificacionSerializer,
     IncidentePropioSerializer,
     IncidenteRecepcionSerializer,
 )
@@ -90,6 +92,26 @@ class IncidenteRecepcionView(generics.RetrieveAPIView):
 
     def retrieve(self, request, *args, **kwargs):
         respuesta = super().retrieve(request, *args, **kwargs)
+        respuesta["Cache-Control"] = "private, no-store"
+        return respuesta
+
+
+class IncidenteNotificacionesView(generics.ListAPIView):
+    serializer_class = IncidenteNotificacionSerializer
+    pagination_class = IncidentePaginacion
+
+    def get_queryset(self):
+        if not settings.INCIDENTE_NOTIFICACIONES:
+            return IncidenteAuditoria.objects.none()
+        return (
+            IncidenteAuditoria.objects.filter(incidente__creador=self.request.user)
+            .exclude(estado_anterior=F("estado_nuevo"))
+            .defer("actor", "gravedad_anterior", "gravedad_nueva")
+            .order_by("-fecha_hora", "-pk")
+        )
+
+    def list(self, request, *args, **kwargs):
+        respuesta = super().list(request, *args, **kwargs)
         respuesta["Cache-Control"] = "private, no-store"
         return respuesta
 

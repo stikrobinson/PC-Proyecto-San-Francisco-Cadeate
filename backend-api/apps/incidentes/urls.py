@@ -10,6 +10,7 @@ from .views import (
     IncidenteDetalleView,
     IncidenteFotoView,
     IncidenteModeracionView,
+    IncidenteNotificacionesView,
     IncidentePendienteListaView,
     IncidentePropioListaView,
     IncidenteRecepcionView,
@@ -29,6 +30,10 @@ urlpatterns = [
     ),
     path("incidentes/", IncidenteComunidadView.as_view(), name="comunidad"),
     path("incidentes/mios/", IncidentePropioListaView.as_view(), name="mios"),
+    path(
+        "incidentes/notificaciones/", IncidenteNotificacionesView.as_view(),
+        name="notificaciones",
+    ),
     path(
         "incidentes/pendientes/",
         IncidentePendienteListaView.as_view(),

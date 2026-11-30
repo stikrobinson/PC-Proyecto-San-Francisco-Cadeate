@@ -4,7 +4,7 @@ from django.urls import reverse
 from rest_framework import serializers
 
 from .fotos import validar_foto
-from .models import CategoriaIncidente, Incidente
+from .models import CategoriaIncidente, Incidente, IncidenteAuditoria
 
 
 class CategoriaIncidenteSerializer(serializers.ModelSerializer):
@@ -64,6 +64,15 @@ class IncidenteRecepcionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Incidente
         fields = ("id_incidente", "fecha_hora", "estado")
+        read_only_fields = fields
+
+
+class IncidenteNotificacionSerializer(serializers.ModelSerializer):
+    id_incidente = serializers.UUIDField(source="incidente_id", read_only=True)
+
+    class Meta:
+        model = IncidenteAuditoria
+        fields = ("id", "id_incidente", "estado_anterior", "estado_nuevo", "fecha_hora")
         read_only_fields = fields
 
 
