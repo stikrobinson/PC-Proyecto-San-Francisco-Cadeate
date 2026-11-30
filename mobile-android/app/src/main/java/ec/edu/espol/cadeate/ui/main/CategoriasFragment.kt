@@ -16,8 +16,13 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.Fragment
 import ec.edu.espol.cadeate.R
+import ec.edu.espol.cadeate.data.repository.Categoria
+import ec.edu.espol.cadeate.data.repository.CatalogosRepository
+import ec.edu.espol.cadeate.domain.model.Rol
 
 class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
+
+    private val repositorio get() = CatalogosRepository((requireActivity() as MainActivity).api)
 
     private fun dp(valor: Int): Int =
         (valor * resources.displayMetrics.density).toInt()
@@ -32,24 +37,21 @@ class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
         val btnAgregar = view.findViewById<Button>(R.id.btnAgregarCategoria)
 
         val usuario = (requireActivity() as MainActivity).usuario
-        val esAdministrador =
-            usuario.rol.toString() == "ADMINISTRADOR"
+        val esAdministrador = usuario.rol == Rol.ADMINISTRADOR
+        var categorias = emptyList<Categoria>()
 
         btnAgregar.visibility =
             if (esAdministrador) View.VISIBLE else View.GONE
+
+        lateinit var recargar: () -> Unit
 
         fun mostrarCategorias() {
             contenedor.removeAllViews()
 
             val texto = buscar.text.toString().trim()
 
-            val filtradas = CategoriasTemporales.categorias.filter {
-                it.contains(texto, ignoreCase = true)
-            }
-
-            val activas = filtradas.count {
-                CategoriasTemporales.estaActiva(it)
-            }
+            val filtradas = categorias.filter { it.nombre.contains(texto, ignoreCase = true) }
+            val activas = filtradas.count { it.activa }
 
             total.text = "Categorías disponibles ($activas)"
 
@@ -68,7 +70,7 @@ class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
 
             filtradas.forEachIndexed { index, categoria ->
 
-                val activa = CategoriasTemporales.estaActiva(categoria)
+                val activa = categoria.activa
 
                 val tarjeta = LinearLayout(requireContext()).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -106,7 +108,7 @@ class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
                 }
 
                 val nombre = TextView(requireContext()).apply {
-                    text = categoria
+                    text = categoria.nombre
                     textSize = 17f
                     typeface = Typeface.DEFAULT_BOLD
                     setTextColor(
@@ -145,7 +147,7 @@ class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
                         gravity = Gravity.CENTER
                         setTextColor(Color.rgb(91, 110, 132))
                         setPadding(dp(8), 0, dp(8), 0)
-                        contentDescription = "Opciones de $categoria"
+                        contentDescription = "Opciones de ${categoria.nombre}"
                     }
 
                     opciones.setOnClickListener { ancla ->
@@ -166,31 +168,20 @@ class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
                                     abrirFormulario(
                                         categoria,
                                         buscar,
-                                        { mostrarCategorias() }
+                                        recargar
                                     )
                                 }
 
                                 "Desactivar", "Activar" -> {
-                                    val nuevoEstado =
-                                        CategoriasTemporales.cambiarEstado(
-                                            categoria
-                                        )
-
-                                    mostrarCategorias()
-
-                                    mostrarMensaje(
-                                        if (nuevoEstado) {
-                                            "Categoría activada"
-                                        } else {
-                                            "Categoría desactivada"
-                                        }
-                                    )
+                                    operarApi({
+                                        repositorio.activarCategoria(categoria.id, !activa)
+                                    }) { recargar() }
                                 }
 
                                 "Eliminar" -> {
                                     confirmarEliminacion(
                                         categoria,
-                                        { mostrarCategorias() }
+                                        recargar
                                     )
                                 }
                             }
@@ -222,11 +213,18 @@ class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
             }
         }
 
+        recargar = {
+            operarApi({ repositorio.categorias(esAdministrador) }) { resultados ->
+                categorias = resultados
+                mostrarCategorias()
+            }
+        }
+
         fun agregarCategoria() {
             abrirFormulario(
                 categoriaActual = null,
                 buscar = buscar,
-                actualizarLista = { mostrarCategorias() }
+                actualizarLista = recargar
             )
         }
 
@@ -240,11 +238,11 @@ class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
             mostrarCategorias()
         }
 
-        mostrarCategorias()
+        recargar()
     }
 
     private fun abrirFormulario(
-        categoriaActual: String?,
+        categoriaActual: Categoria?,
         buscar: EditText,
         actualizarLista: () -> Unit
     ) {
@@ -263,7 +261,7 @@ class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
             }
 
             if (categoriaActual != null) {
-                setText(categoriaActual)
+                setText(categoriaActual.nombre)
                 setSelection(text.length)
             }
         }
@@ -330,32 +328,13 @@ class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
                         return@setOnClickListener
                     }
 
-                    val correcto = if (categoriaActual == null) {
-                        CategoriasTemporales.agregar(nuevoNombre)
-                    } else {
-                        CategoriasTemporales.renombrar(
-                            categoriaActual,
-                            nuevoNombre
-                        )
+                    operarApi({
+                        repositorio.guardarCategoria(nuevoNombre, categoriaActual?.id)
+                    }) {
+                        buscar.setText("")
+                        actualizarLista()
+                        dialogo.dismiss()
                     }
-
-                    if (!correcto) {
-                        campo.error = "El nombre está vacío o ya existe"
-                        return@setOnClickListener
-                    }
-
-                    buscar.setText("")
-                    actualizarLista()
-
-                    mostrarMensaje(
-                        if (categoriaActual == null) {
-                            "Categoría agregada correctamente"
-                        } else {
-                            "Categoría actualizada correctamente"
-                        }
-                    )
-
-                    dialogo.dismiss()
                 }
         }
 
@@ -363,27 +342,21 @@ class CategoriasFragment : Fragment(R.layout.fragment_categorias) {
     }
 
     private fun confirmarEliminacion(
-        categoria: String,
+        categoria: Categoria,
         actualizarLista: () -> Unit
     ) {
         AlertDialog.Builder(requireContext())
             .setTitle("Eliminar categoría")
             .setMessage(
-                "¿Estás seguro de que deseas eliminar \"$categoria\"? " +
-                        "Los reportes registrados anteriormente conservarán " +
-                        "el nombre de esta categoría."
+                "¿Estás seguro de que deseas eliminar \"${categoria.nombre}\"? " +
+                        "Si tiene reportes registrados, puedes desactivarla."
             )
             .setNegativeButton("Cancelar", null)
             .setPositiveButton("Eliminar") { _, _ ->
 
-                val eliminada =
-                    CategoriasTemporales.eliminar(categoria)
-
-                if (eliminada) {
+                operarApi({ repositorio.eliminarCategoria(categoria.id) }) {
                     actualizarLista()
                     mostrarMensaje("Categoría eliminada")
-                } else {
-                    mostrarMensaje("No se pudo eliminar la categoría")
                 }
             }
             .show()

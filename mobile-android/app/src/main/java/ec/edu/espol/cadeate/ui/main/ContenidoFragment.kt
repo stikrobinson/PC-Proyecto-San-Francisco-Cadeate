@@ -11,11 +11,13 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.Fragment
 import ec.edu.espol.cadeate.R
+import ec.edu.espol.cadeate.data.repository.CatalogosRepository
+import ec.edu.espol.cadeate.data.repository.Publicacion
+import ec.edu.espol.cadeate.domain.model.Rol
 
 class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
 
@@ -39,8 +41,10 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
             view.findViewById<Button>(R.id.btnAgregarContenido)
 
         val usuario = (requireActivity() as MainActivity).usuario
-        val esAdministrador =
-            usuario.rol.toString() == "ADMINISTRADOR"
+        val esAdministrador = usuario.rol == Rol.ADMINISTRADOR
+        val repositorio = CatalogosRepository((requireActivity() as MainActivity).api)
+        var publicaciones = emptyList<Publicacion>()
+        lateinit var abrirOpciones: (Publicacion) -> Unit
 
         btnAgregar.visibility =
             if (esAdministrador) View.VISIBLE else View.GONE
@@ -51,7 +55,7 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
 
             val texto = buscar.text.toString().trim()
 
-            val filtradas = ContenidoTemporales.publicaciones.filter {
+            val filtradas = publicaciones.filter {
                 (esAdministrador || it.activa) &&
                         (
                                 it.titulo.contains(texto, ignoreCase = true) ||
@@ -150,10 +154,7 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
                         setTextColor(Color.rgb(91, 110, 132))
                         setPadding(dp(8), 0, dp(4), 0)
                         setOnClickListener {
-                            mostrarOpciones(
-                                publicacion,
-                                ::mostrarPublicaciones
-                            )
+                            abrirOpciones(publicacion)
                         }
                     }
 
@@ -182,7 +183,14 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
             }
         }
 
-        fun abrirFormulario(publicacion: PublicacionTemporal? = null) {
+        fun recargar() {
+            operarApi({ repositorio.publicaciones(esAdministrador) }) { resultados ->
+                publicaciones = resultados
+                mostrarPublicaciones()
+            }
+        }
+
+        fun abrirFormulario(publicacion: Publicacion? = null) {
 
             var emojiSeleccionado = publicacion?.emoji ?: "🌧️"
 
@@ -298,35 +306,14 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
                             return@setOnClickListener
                         }
 
-                        val correcto = if (publicacion == null) {
-                            ContenidoTemporales.agregar(
-                                titulo,
-                                descripcion,
-                                emojiSeleccionado
+                        operarApi({
+                            repositorio.guardarPublicacion(
+                                titulo, descripcion, emojiSeleccionado, publicacion?.id
                             )
-                        } else {
-                            ContenidoTemporales.editar(
-                                publicacion.id,
-                                titulo,
-                                descripcion,
-                                emojiSeleccionado
-                            )
-                        }
-
-                        if (correcto) {
+                        }) {
                             buscar.setText("")
-                            mostrarPublicaciones()
-
-                            Toast.makeText(
-                                requireContext(),
-                                "Publicación guardada correctamente",
-                                Toast.LENGTH_SHORT
-                            ).show()
-
+                            recargar()
                             dialogo.dismiss()
-                        } else {
-                            campoTitulo.error =
-                                "Ya existe una publicación con ese título"
                         }
                     }
             }
@@ -334,7 +321,7 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
             dialogo.show()
         }
 
-        fun abrirOpciones(publicacion: PublicacionTemporal) {
+        abrirOpciones = { publicacion ->
 
             val opciones = arrayOf(
                 "Editar",
@@ -350,8 +337,9 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
                         0 -> abrirFormulario(publicacion)
 
                         1 -> {
-                            ContenidoTemporales.cambiarEstado(publicacion.id)
-                            mostrarPublicaciones()
+                            operarApi({
+                                repositorio.activarPublicacion(publicacion.id, !publicacion.activa)
+                            }) { recargar() }
                         }
 
                         2 -> {
@@ -362,8 +350,9 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
                                 )
                                 .setNegativeButton("Cancelar", null)
                                 .setPositiveButton("Eliminar") { _, _ ->
-                                    ContenidoTemporales.eliminar(publicacion.id)
-                                    mostrarPublicaciones()
+                                    operarApi({
+                                        repositorio.eliminarPublicacion(publicacion.id)
+                                    }) { recargar() }
                                 }
                                 .show()
                         }
@@ -380,133 +369,10 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
             mostrarPublicaciones()
         }
 
-        mostrarPublicaciones()
+        recargar()
     }
 
-    private fun mostrarOpciones(
-        publicacion: PublicacionTemporal,
-        actualizar: () -> Unit
-    ) {
-        val opciones = arrayOf(
-            "Editar",
-            if (publicacion.activa) "Desactivar" else "Activar",
-            "Eliminar"
-        )
-
-        AlertDialog.Builder(requireContext())
-            .setTitle(publicacion.titulo)
-            .setItems(opciones) { _, seleccion ->
-
-                when (seleccion) {
-                    0 -> editarPublicacion(publicacion, actualizar)
-
-                    1 -> {
-                        ContenidoTemporales.cambiarEstado(publicacion.id)
-                        actualizar()
-                    }
-
-                    2 -> {
-                        AlertDialog.Builder(requireContext())
-                            .setTitle("Eliminar publicación")
-                            .setMessage("¿Deseas eliminar esta publicación?")
-                            .setNegativeButton("Cancelar", null)
-                            .setPositiveButton("Eliminar") { _, _ ->
-                                ContenidoTemporales.eliminar(publicacion.id)
-                                actualizar()
-                            }
-                            .show()
-                    }
-                }
-            }
-            .show()
-    }
-
-    private fun editarPublicacion(
-        publicacion: PublicacionTemporal,
-        actualizar: () -> Unit
-    ) {
-        val panel = LinearLayout(requireContext()).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(24), dp(8), dp(24), dp(8))
-        }
-
-        val emojisDisponibles = emojis.toTypedArray()
-        var emoji = publicacion.emoji
-
-        val selector = Button(requireContext()).apply {
-            text = emoji
-            textSize = 25f
-            isAllCaps = false
-            setOnClickListener {
-                AlertDialog.Builder(requireContext())
-                    .setTitle("Seleccionar emoji")
-                    .setItems(emojisDisponibles) { _, indice ->
-                        emoji = emojisDisponibles[indice]
-                        text = emoji
-                    }
-                    .show()
-            }
-        }
-
-        val titulo = EditText(requireContext()).apply {
-            setText(publicacion.titulo)
-            hint = "Título"
-            isSingleLine = true
-        }
-
-        val descripcion = EditText(requireContext()).apply {
-            setText(publicacion.descripcion)
-            hint = "Descripción"
-            minLines = 3
-            gravity = Gravity.TOP
-        }
-
-        panel.addView(selector)
-        panel.addView(titulo)
-        panel.addView(descripcion)
-
-        val dialogo = AlertDialog.Builder(requireContext())
-            .setTitle("Editar publicación")
-            .setView(panel)
-            .setNegativeButton("Cancelar", null)
-            .setPositiveButton("Guardar cambios", null)
-            .create()
-
-        dialogo.setOnShowListener {
-            dialogo.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-
-                val nuevoTitulo = titulo.text.toString().trim()
-                val nuevaDescripcion = descripcion.text.toString().trim()
-
-                if (nuevoTitulo.isBlank()) {
-                    titulo.error = "Escribe un título"
-                    return@setOnClickListener
-                }
-
-                if (nuevaDescripcion.isBlank()) {
-                    descripcion.error = "Escribe una descripción"
-                    return@setOnClickListener
-                }
-
-                if (ContenidoTemporales.editar(
-                        publicacion.id,
-                        nuevoTitulo,
-                        nuevaDescripcion,
-                        emoji
-                    )
-                ) {
-                    actualizar()
-                    dialogo.dismiss()
-                } else {
-                    titulo.error = "Ese título ya existe"
-                }
-            }
-        }
-
-        dialogo.show()
-    }
-
-    private fun mostrarDetalle(publicacion: PublicacionTemporal) {
+    private fun mostrarDetalle(publicacion: Publicacion) {
 
         AlertDialog.Builder(requireContext())
             .setTitle("${publicacion.emoji} ${publicacion.titulo}")
