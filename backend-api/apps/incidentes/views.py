@@ -15,7 +15,6 @@ from .serializers import (
     CategoriaIncidenteSerializer,
     IncidenteComunitarioSerializer,
     IncidenteCreacionSerializer,
-    IncidenteDetalleComunitarioSerializer,
     IncidenteDetallePrivadoSerializer,
     IncidenteFiltrosSerializer,
     IncidenteModeracionSerializer,
@@ -45,7 +44,9 @@ class IncidentePropioListaView(generics.ListAPIView):
     pagination_class = IncidentePaginacion
 
     def get_queryset(self):
-        return Incidente.objects.filter(creador=self.request.user)
+        return Incidente.objects.select_related("categoria").filter(
+            creador=self.request.user,
+        )
 
 
 class IncidenteComunidadView(generics.ListCreateAPIView):
@@ -60,10 +61,11 @@ class IncidenteComunidadView(generics.ListCreateAPIView):
     def get_queryset(self):
         filtros = IncidenteFiltrosSerializer(data=self.request.query_params)
         filtros.is_valid(raise_exception=True)
-        return Incidente.objects.filter(
-            estado__in=ESTADOS_COMUNITARIOS,
-            **filtros.validated_data,
-        ).defer("ubicacion", "foto_ruta", "descripcion")
+        return (
+            Incidente.objects.select_related("categoria")
+            .filter(estado__in=ESTADOS_COMUNITARIOS, **filtros.validated_data)
+            .defer("ubicacion", "foto_ruta", "descripcion")
+        )
 
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
@@ -118,7 +120,7 @@ class IncidenteNotificacionesView(generics.ListAPIView):
 
 class IncidenteDetalleView(generics.RetrieveAPIView):
     lookup_field = "id_incidente"
-    serializer_class = IncidenteDetalleComunitarioSerializer
+    serializer_class = IncidenteComunitarioSerializer
 
     def get_queryset(self):
         incidentes = Incidente.objects.select_related("categoria")
@@ -168,7 +170,7 @@ class IncidenteFotoView(APIView):
 
 class IncidentePendienteListaView(generics.ListAPIView):
     permission_classes = [EsComite]
-    serializer_class = IncidenteDetalleComunitarioSerializer
+    serializer_class = IncidenteComunitarioSerializer
     pagination_class = IncidentePaginacion
     queryset = (
         Incidente.objects.filter(estado=Incidente.Estado.RECIBIDO)
