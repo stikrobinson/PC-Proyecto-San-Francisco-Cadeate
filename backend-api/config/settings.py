@@ -56,6 +56,7 @@ INSTALLED_APPS = [
 
     "apps.usuarios.apps.UsuariosConfig",
     "apps.incidentes.apps.IncidentesConfig",
+    "apps.contenido.apps.ContenidoConfig",
 ]
 
 
