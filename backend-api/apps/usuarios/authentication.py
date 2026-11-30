@@ -14,6 +14,7 @@ def emitir_sesion(usuario):
         {
             "usuario": usuario.pk,
             "rol": usuario.rol_id,
+            "version": usuario.version_sesion,
             "credencial": usuario.get_session_auth_hash(),
         },
         salt=_SALT,
@@ -44,7 +45,12 @@ class AutenticacionSesion(BaseAuthentication):
 
         usuario = (
             Usuario.objects.select_related("rol")
-            .filter(pk=datos["usuario"], is_active=True, rol_id=datos["rol"])
+            .filter(
+                pk=datos["usuario"],
+                is_active=True,
+                rol_id=datos["rol"],
+                version_sesion=datos.get("version", 0),
+            )
             .first()
         )
         if usuario is None or not constant_time_compare(

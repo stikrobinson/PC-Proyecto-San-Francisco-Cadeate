@@ -137,6 +137,7 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
 
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
+    version_sesion = models.PositiveIntegerField(default=0, editable=False)
 
     objects = UsuarioManager()
 
