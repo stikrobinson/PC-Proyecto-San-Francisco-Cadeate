@@ -17,3 +17,11 @@ class ContenidoAdministracionSerializer(serializers.ModelSerializer):
             "activa",
         )
         read_only_fields = ("id_contenido", "fecha_publicacion")
+
+
+class ContenidoConsultaSerializer(ContenidoAdministracionSerializer):
+    contenido = serializers.CharField(read_only=True)
+
+    class Meta(ContenidoAdministracionSerializer.Meta):
+        fields = ("id_contenido", "titulo", "contenido", "fecha_publicacion", "emoji")
+        read_only_fields = fields
