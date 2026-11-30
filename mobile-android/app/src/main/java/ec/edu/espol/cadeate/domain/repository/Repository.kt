@@ -25,9 +25,11 @@ interface ReporteRepository  {
         reporteId: Int,
         usuarioId: String,
         tipoIncidente: String,
+        categoriaId: Int,
         gravedad: String,
         personasVulnerables: Boolean,
-        descripcion: String
+        descripcion: String,
+        fotoLocal: String?
     ): Result<Unit>
 
     suspend fun eliminarReporteBorrador(

@@ -20,5 +20,10 @@ data class Reporte(
     // Datos de ubicación
     val latitud: Double = 0.0,
     val longitud: Double = 0.0,
-    val ubicacionTexto: String = ""
+    val ubicacionTexto: String = "",
+    val uuid: String? = null,
+    val categoriaId: Int? = null,
+    val fotoLocal: String? = null,
+    val problemaEnvio: String? = null,
+    val tieneFoto: Boolean = false
 )

@@ -25,11 +25,8 @@ data class AccionHome(
     val destino: Destino
 )
 
-data class BannerHome(@StringRes val texto: Int, val cantidad: Int)
-
 data class HomeConfig(
     @StringRes val subtitulo: Int,
-    val banner: BannerHome?,
     val acciones: List<AccionHome>
 )
 
@@ -38,8 +35,6 @@ fun Rol.configHome(): HomeConfig = when (this) {
 
     Rol.CIUDADANO -> HomeConfig(
         subtitulo = R.string.home_subtitulo_ciudadano,
-        // TODO: cantidad real = incidentes locales en estado "pendiente" (Room).
-        banner = BannerHome(R.string.banner_pendiente_sincronizar, 1),
         acciones = listOf(
             AccionHome(
                 R.drawable.ic_warning, R.string.accion_registrar, R.string.accion_registrar_desc,
@@ -62,8 +57,6 @@ fun Rol.configHome(): HomeConfig = when (this) {
 
     Rol.COMITE -> HomeConfig(
         subtitulo = R.string.home_subtitulo_comite,
-        // TODO: cantidad real = incidentes pendientes de validar (API).
-        banner = BannerHome(R.string.banner_por_validar, 3),
         acciones = listOf(
             AccionHome(
                 R.drawable.ic_check_circle, R.string.accion_validar, R.string.accion_validar_desc,
@@ -89,7 +82,6 @@ fun Rol.configHome(): HomeConfig = when (this) {
 
     Rol.ADMINISTRADOR -> HomeConfig(
         subtitulo = R.string.home_subtitulo_admin,
-        banner = null,
         acciones = listOf(
             AccionHome(
                 R.drawable.ic_group,

@@ -3,204 +3,85 @@ package ec.edu.espol.cadeate.data.repository
 
 import ec.edu.espol.cadeate.data.local.ReporteDao
 import ec.edu.espol.cadeate.data.local.ReporteEntity
+import ec.edu.espol.cadeate.data.remote.resultadoApi
 import ec.edu.espol.cadeate.domain.model.Reporte
 import ec.edu.espol.cadeate.domain.repository.ReporteRepository
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.io.File
 
 class ReporteRepositoryImpl(
     private val reporteDao: ReporteDao
 ) : ReporteRepository {
 
-    // Obtener reportes de una comunidad
-    override fun obtenerReportesPorComunidad(
-        codigoComuna: String
-    ): Flow<List<Reporte>> {
-        return reporteDao.obtenerReportesPorComunidad(codigoComuna).map { lista ->
-            lista.map { entity ->
-                Reporte(
-                    id = entity.id,
-                    tipoIncidente = entity.tipoIncidente,
-                    gravedad = entity.gravedad,
-                    personasVulnerables = entity.personasVulnerables,
-                    descripcion = entity.descripcion,
-                    fechaRegistro = entity.fechaRegistro,
-                    estado = entity.estado,
-                    usuarioId = entity.usuarioId,
-                    estadoSincronizacion = entity.estadoSincronizacion,
-                    codigoComuna = entity.codigoComuna,
-                    nombreUsuario = entity.nombreUsuario,
-                    telefonoUsuario = entity.telefonoUsuario,
-                    latitud = entity.latitud,
-                    longitud = entity.longitud,
-                    ubicacionTexto = entity.ubicacionTexto
-                )
-            }
+    override fun obtenerReportesPorComunidad(codigoComuna: String): Flow<List<Reporte>> =
+        reporteDao.obtenerReportesPorComunidad(codigoComuna).map { lista ->
+            lista.map(ReporteEntity::aReporte)
         }
-    }
 
-    // Obtener todos los reportes
-    override fun obtenerTodosLosReportes(): Flow<List<Reporte>> {
-        return reporteDao.obtenerTodosLosReportes().map { lista ->
-            lista.map { entity ->
-                Reporte(
-                    id = entity.id,
-                    tipoIncidente = entity.tipoIncidente,
-                    gravedad = entity.gravedad,
-                    personasVulnerables = entity.personasVulnerables,
-                    descripcion = entity.descripcion,
-                    fechaRegistro = entity.fechaRegistro,
-                    estado = entity.estado,
-                    usuarioId = entity.usuarioId,
-                    estadoSincronizacion = entity.estadoSincronizacion,
-                    codigoComuna = entity.codigoComuna,
-                    nombreUsuario = entity.nombreUsuario,
-                    telefonoUsuario = entity.telefonoUsuario,
-                    latitud = entity.latitud,
-                    longitud = entity.longitud,
-                    ubicacionTexto = entity.ubicacionTexto
-                )
-            }
-        }
-    }
+    override fun obtenerTodosLosReportes(): Flow<List<Reporte>> =
+        reporteDao.obtenerTodosLosReportes().map { lista -> lista.map(ReporteEntity::aReporte) }
 
-    // Registrar un reporte
-    override suspend fun registrarReporte(
-        reporte: Reporte
-    ): Result<Unit> {
-        return try {
-            reporteDao.insertarReporte(
-                ReporteEntity(
-                    tipoIncidente = reporte.tipoIncidente,
-                    gravedad = reporte.gravedad,
-                    personasVulnerables = reporte.personasVulnerables,
-                    descripcion = reporte.descripcion,
-                    fechaRegistro = reporte.fechaRegistro,
-                    estado = reporte.estado,
-                    usuarioId = reporte.usuarioId,
-                    estadoSincronizacion = reporte.estadoSincronizacion,
-                    codigoComuna = reporte.codigoComuna,
-                    nombreUsuario = reporte.nombreUsuario,
-                    telefonoUsuario = reporte.telefonoUsuario,
-                    latitud = reporte.latitud,
-                    longitud = reporte.longitud,
-                    ubicacionTexto = reporte.ubicacionTexto
-                )
+    override suspend fun registrarReporte(reporte: Reporte): Result<Unit> = resultadoApi {
+        reporteDao.insertarReporte(
+            ReporteEntity(
+                tipoIncidente = reporte.tipoIncidente,
+                gravedad = reporte.gravedad,
+                personasVulnerables = reporte.personasVulnerables,
+                descripcion = reporte.descripcion,
+                fechaRegistro = reporte.fechaRegistro,
+                estado = reporte.estado,
+                usuarioId = reporte.usuarioId,
+                estadoSincronizacion = reporte.estadoSincronizacion,
+                codigoComuna = reporte.codigoComuna,
+                nombreUsuario = reporte.nombreUsuario,
+                telefonoUsuario = reporte.telefonoUsuario,
+                latitud = reporte.latitud,
+                longitud = reporte.longitud,
+                ubicacionTexto = reporte.ubicacionTexto,
+                uuid = reporte.uuid,
+                categoriaId = reporte.categoriaId,
+                fotoLocal = reporte.fotoLocal
             )
-
-            Result.success(Unit)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+        )
     }
 
-    // Obtener reportes de un usuario
-    override fun obtenerReportes(
-        usuarioId: String
-    ): Flow<List<Reporte>> {
-        return reporteDao.obtenerReportesPorUsuario(usuarioId).map { lista ->
-            lista.map { entity ->
-                Reporte(
-                    id = entity.id,
-                    tipoIncidente = entity.tipoIncidente,
-                    gravedad = entity.gravedad,
-                    personasVulnerables = entity.personasVulnerables,
-                    descripcion = entity.descripcion,
-                    fechaRegistro = entity.fechaRegistro,
-                    estado = entity.estado,
-                    usuarioId = entity.usuarioId,
-                    estadoSincronizacion = entity.estadoSincronizacion,
-                    codigoComuna = entity.codigoComuna,
-                    nombreUsuario = entity.nombreUsuario,
-                    telefonoUsuario = entity.telefonoUsuario,
-                    latitud = entity.latitud,
-                    longitud = entity.longitud,
-                    ubicacionTexto = entity.ubicacionTexto
-                )
-            }
+    override fun obtenerReportes(usuarioId: String): Flow<List<Reporte>> =
+        reporteDao.obtenerReportesPorUsuario(usuarioId).map { lista ->
+            lista.map(ReporteEntity::aReporte)
         }
-    }
 
-    // Obtener un reporte por su ID y usuario
-    override suspend fun obtenerReportePorId(
-        reporteId: Int,
-        usuarioId: String
-    ): Reporte? {
-        val entity = reporteDao.obtenerReportePorId(reporteId, usuarioId)
+    override suspend fun obtenerReportePorId(reporteId: Int, usuarioId: String): Reporte? =
+        reporteDao.obtenerReportePorId(reporteId, usuarioId)?.aReporte()
 
-        return entity?.let { reporteEntity ->
-            Reporte(
-                id = reporteEntity.id,
-                tipoIncidente = reporteEntity.tipoIncidente,
-                gravedad = reporteEntity.gravedad,
-                personasVulnerables = reporteEntity.personasVulnerables,
-                descripcion = reporteEntity.descripcion,
-                fechaRegistro = reporteEntity.fechaRegistro,
-                estado = reporteEntity.estado,
-                usuarioId = reporteEntity.usuarioId,
-                estadoSincronizacion = reporteEntity.estadoSincronizacion,
-                codigoComuna = reporteEntity.codigoComuna,
-                nombreUsuario = reporteEntity.nombreUsuario,
-                telefonoUsuario = reporteEntity.telefonoUsuario,
-                latitud = reporteEntity.latitud,
-                longitud = reporteEntity.longitud,
-                ubicacionTexto = reporteEntity.ubicacionTexto
-            )
-        }
-    }
-
-    // Actualizar un reporte en borrador
     override suspend fun actualizarReporteBorrador(
         reporteId: Int,
         usuarioId: String,
         tipoIncidente: String,
+        categoriaId: Int,
         gravedad: String,
         personasVulnerables: Boolean,
-        descripcion: String
-    ): Result<Unit> {
-        return try {
-            val filasActualizadas = reporteDao.actualizarReporteBorrador(
-                reporteId = reporteId,
-                usuarioId = usuarioId,
-                tipoIncidente = tipoIncidente,
-                gravedad = gravedad,
-                personasVulnerables = personasVulnerables,
-                descripcion = descripcion
-            )
-
-            if (filasActualizadas == 1) {
-                Result.success(Unit)
-            } else {
-                Result.failure(
-                    Exception("No se pudo actualizar el reporte.")
-                )
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+        descripcion: String,
+        fotoLocal: String?
+    ): Result<Unit> = resultadoApi {
+        val anterior = reporteDao.obtenerReportePorId(reporteId, usuarioId)?.fotoLocal
+        val filas = reporteDao.actualizarReporteBorrador(
+            reporteId, usuarioId, tipoIncidente, categoriaId, gravedad,
+            personasVulnerables, descripcion, fotoLocal
+        )
+        check(filas == 1) { "No se pudo actualizar el reporte." }
+        if (fotoLocal != null && anterior != null && anterior != fotoLocal) File(anterior).delete()
     }
 
-    // Eliminar un reporte en borrador
     override suspend fun eliminarReporteBorrador(
         reporteId: Int,
         usuarioId: String
-    ): Result<Unit> {
-        return try {
-            val filasEliminadas = reporteDao.eliminarReporteBorrador(
-                reporteId = reporteId,
-                usuarioId = usuarioId
-            )
-
-            if (filasEliminadas == 1) {
-                Result.success(Unit)
-            } else {
-                Result.failure(
-                    Exception("No se pudo eliminar el reporte.")
-                )
-            }
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
+    ): Result<Unit> = resultadoApi {
+        val foto = reporteDao.obtenerReportePorId(reporteId, usuarioId)?.fotoLocal
+        val filas = reporteDao.eliminarReporteBorrador(reporteId, usuarioId)
+        check(filas == 1) { "No se pudo eliminar el reporte." }
+        foto?.let { File(it).delete() }
+        Unit
     }
 
     // Contar reportes de un usuario
@@ -208,3 +89,26 @@ class ReporteRepositoryImpl(
         return reporteDao.contarReportesPorUsuario(usuarioId)
     }
 }
+
+internal fun ReporteEntity.aReporte() = Reporte(
+    id = id,
+    tipoIncidente = tipoIncidente,
+    gravedad = gravedad,
+    personasVulnerables = personasVulnerables,
+    descripcion = descripcion,
+    fechaRegistro = fechaRegistro,
+    estado = estado,
+    usuarioId = usuarioId,
+    estadoSincronizacion = estadoSincronizacion,
+    codigoComuna = codigoComuna,
+    nombreUsuario = nombreUsuario,
+    telefonoUsuario = telefonoUsuario,
+    latitud = latitud,
+    longitud = longitud,
+    ubicacionTexto = ubicacionTexto,
+    uuid = uuid,
+    categoriaId = categoriaId,
+    fotoLocal = fotoLocal,
+    problemaEnvio = problemaEnvio,
+    tieneFoto = fotoLocal != null || estadoSincronizacion == "SINCRONIZADO"
+)

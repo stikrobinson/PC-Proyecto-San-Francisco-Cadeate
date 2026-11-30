@@ -187,6 +187,13 @@
                 android:gravity="center_vertical" />
         </LinearLayout>
 
+        <Button
+            android:id="@+id/btnFotoReporte"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="@string/tomar_foto_reporte" />
+
         <!-- Botón de registro -->
         <Button
             android:id="@+id/btnRegistrarReporte"

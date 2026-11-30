@@ -30,6 +30,13 @@
                 android:textSize="18sp"
                 android:layout_marginBottom="20dp"/>
 
+            <Button
+                android:id="@+id/btnNotificacionesReportes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/notificaciones_reportes"
+                android:visibility="gone" />
+
             <LinearLayout
                 android:id="@+id/llListaReportes"
                 android:layout_width="match_parent"

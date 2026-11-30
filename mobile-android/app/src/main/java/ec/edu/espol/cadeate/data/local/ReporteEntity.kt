@@ -31,4 +31,8 @@ data class ReporteEntity(
     val longitud: Double = 0.0,
     @ColumnInfo(defaultValue = "''")
     val ubicacionTexto: String = "",
+    val uuid: String? = null,
+    val categoriaId: Int? = null,
+    val fotoLocal: String? = null,
+    val problemaEnvio: String? = null,
 )

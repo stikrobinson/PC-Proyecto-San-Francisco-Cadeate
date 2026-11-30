@@ -12,6 +12,7 @@ import ec.edu.espol.cadeate.R
 import ec.edu.espol.cadeate.data.remote.ApiException
 import ec.edu.espol.cadeate.data.remote.CadeateApi
 import ec.edu.espol.cadeate.data.remote.resultadoApi
+import ec.edu.espol.cadeate.data.repository.SincronizarReportes
 import ec.edu.espol.cadeate.databinding.ActivityMainBinding
 import ec.edu.espol.cadeate.domain.model.Rol
 import ec.edu.espol.cadeate.domain.model.Usuario
@@ -44,6 +45,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         usuario = enSesion
+        SincronizarReportes.programar(applicationContext, usuario.id)
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -92,10 +94,12 @@ class MainActivity : AppCompatActivity() {
             is Destino.Pantalla -> {
                 val titulo = getString(destino.titulo)
 
-                val fragment = if (destino.titulo == R.string.accion_categorias) {
-                    CategoriasFragment()
-                } else {
-                    PlaceholderFragment.nueva(titulo)
+                val fragment = when (destino.titulo) {
+                    R.string.accion_categorias -> CategoriasFragment()
+                    R.string.accion_info_preventiva -> ContenidoFragment()
+                    R.string.accion_registrar -> ReportarFragment()
+                    R.string.accion_mis_reportes -> ReportesFragment()
+                    else -> PlaceholderFragment.nueva(titulo)
                 }
 
                 supportFragmentManager.commit {
@@ -108,6 +112,16 @@ class MainActivity : AppCompatActivity() {
                 binding.toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
             }
         }
+    }
+
+    fun abrirDetalleRemoto(uuid: String) {
+        supportFragmentManager.commit {
+            setReorderingAllowed(true)
+            replace(R.id.contenedor, DetalleIncidenteRemotoFragment.nueva(uuid))
+            addToBackStack("detalle_remoto")
+        }
+        binding.toolbar.title = getString(R.string.detalle_reporte)
+        binding.toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
     }
 
     fun abrirDetalleReporte(reporteId: Int) {
@@ -161,6 +175,7 @@ class MainActivity : AppCompatActivity() {
         R.id.nav_inicio -> HomeFragment()
         R.id.nav_reportar -> ReportarFragment()
         R.id.nav_reportes -> ReportesFragment()
+        R.id.nav_pendientes -> PendientesFragment()
         R.id.nav_mapa -> MapaFragment()
         R.id.nav_usuarios -> UsuariosFragment()
         R.id.nav_categorias -> CategoriasFragment()

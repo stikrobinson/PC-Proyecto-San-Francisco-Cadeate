@@ -7,11 +7,14 @@ import android.view.LayoutInflater
 import android.view.View
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
 import ec.edu.espol.cadeate.R
+import ec.edu.espol.cadeate.data.local.ReporteDatabase
 import ec.edu.espol.cadeate.data.repository.CatalogosRepository
 import ec.edu.espol.cadeate.databinding.FragmentHomeBinding
 import ec.edu.espol.cadeate.databinding.ItemAccionBinding
 import ec.edu.espol.cadeate.domain.model.Rol
+import kotlinx.coroutines.launch
 
 class HomeFragment : Fragment(R.layout.fragment_home) {
 
@@ -36,6 +39,15 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         } else {
             mostrarPanelUsuario(main, config)
         }
+
+        if (usuario.rol == Rol.CIUDADANO) {
+            val dao = ReporteDatabase.obtenerInstancia(requireContext()).reporteDao()
+            viewLifecycleOwner.lifecycleScope.launch {
+                dao.observarPendientes(usuario.id).collect { cantidad ->
+                    mostrarBanner(R.string.banner_pendiente_sincronizar, cantidad)
+                }
+            }
+        }
     }
 
     private fun mostrarPanelAdministrador(main: MainActivity) {
@@ -59,7 +71,13 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
     override fun onResume() {
         super.onResume()
         val main = activity as? MainActivity ?: return
-        if (_binding == null || main.usuario.rol != Rol.ADMINISTRADOR) return
+        if (_binding == null) return
+        if (main.usuario.rol == Rol.COMITE) {
+            operarApi({ main.api.objeto("incidentes/pendientes/").getInt("count") }) {
+                mostrarBanner(R.string.banner_por_validar, it)
+            }
+        }
+        if (main.usuario.rol != Rol.ADMINISTRADOR) return
         val catalogos = CatalogosRepository(main.api)
         operarApi({
             listOf(
@@ -78,6 +96,13 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
     }
 
+    private fun mostrarBanner(texto: Int, cantidad: Int) {
+        _binding?.tvBanner?.apply {
+            visibility = if (cantidad > 0) View.VISIBLE else View.GONE
+            text = getString(texto, cantidad)
+        }
+    }
+
     private fun mostrarPanelUsuario(
         main: MainActivity,
         config: HomeConfig
@@ -85,14 +110,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         binding.llPanelAdmin.visibility = View.GONE
         binding.contenedorAcciones.visibility = View.VISIBLE
 
-        val banner = config.banner
-
-        if (banner != null) {
-            binding.tvBanner.visibility = View.VISIBLE
-            binding.tvBanner.text = getString(banner.texto, banner.cantidad)
-        } else {
-            binding.tvBanner.visibility = View.GONE
-        }
+        binding.tvBanner.visibility = View.GONE
 
         binding.contenedorAcciones.removeAllViews()
 
