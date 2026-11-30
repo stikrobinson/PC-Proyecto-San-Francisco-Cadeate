@@ -45,6 +45,14 @@ class UsuarioRegistroSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Este teléfono ya está registrado.")
         return variantes[0]
 
+    def validate_codigo_comuna(self, codigo):
+        configurado = settings.CODIGO_COMUNA
+        if not configurado:
+            raise serializers.ValidationError("Contacta al administrador de la comuna.")
+        if not constant_time_compare(codigo, configurado):
+            raise serializers.ValidationError("El código de comuna no es válido.")
+        return codigo
+
     def create(self, validated_data):
         try:
             with transaction.atomic():

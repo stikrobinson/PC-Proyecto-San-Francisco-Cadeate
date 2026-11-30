@@ -10,6 +10,7 @@ from .authentication import emitir_sesion
 from .models import Rol, Usuario
 
 
+@override_settings(CODIGO_COMUNA="CADEATE2026")
 class UsuarioRegistroTests(APITestCase):
 
     @classmethod
@@ -149,6 +150,19 @@ class UsuarioRegistroTests(APITestCase):
         self.assertEqual(respuesta.data["telefono"], "0991234567")
         respuesta = self.client.post(self.url, self.datos_usuario, format="json")
         self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_rechaza_codigo_de_comuna_incorrecto(self):
+        datos = {**self.datos_usuario, "codigo_comuna": "incorrecto"}
+        respuesta = self.client.post(self.url, datos, format="json")
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("codigo_comuna", respuesta.data)
+        self.assertFalse(Usuario.objects.exists())
+
+    @override_settings(CODIGO_COMUNA="")
+    def test_no_registra_si_no_hay_codigo_configurado(self):
+        respuesta = self.client.post(self.url, self.datos_usuario, format="json")
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("codigo_comuna", respuesta.data)
 
 
 @override_settings(CODIGO_COMUNA="COMUNA-PRUEBA")

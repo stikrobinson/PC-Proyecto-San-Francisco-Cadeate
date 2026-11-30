@@ -57,6 +57,8 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Corregido
 
+- **backend:** el registro valida el código de comuna y evita duplicados entre formatos locales e internacionales del mismo teléfono (05-002 y 05-003).
+
 ### Eliminado
 
 ### Seguridad
