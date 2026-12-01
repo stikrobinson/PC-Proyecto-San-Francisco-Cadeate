@@ -1,5 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="password_comite_admin">Contraseña (Comité y Administrador)</string>
+    <string name="tomar_foto_reporte">Tomar foto del incidente</string>
+    <string name="repetir_foto_reporte">Repetir foto del incidente</string>
+    <string name="cargando_reportes">Consultando reportes…</string>
+    <plurals name="reportes_por_revisar">
+        <item quantity="one">%d reporte por revisar</item>
+        <item quantity="other">%d reportes por revisar</item>
+    </plurals>
+    <string name="fila_incidente">%1$s · %2$s</string>
+    <string name="detalle_incidente_resumen">%1$s\n%2$s · %3$s\n%4$s</string>
+    <string name="incidente_afecta_vulnerables">Afecta a personas vulnerables</string>
+    <string name="incidente_sin_vulnerables">Sin afectación a personas vulnerables reportada</string>
+    <string name="foto_evidencia">Evidencia fotográfica del incidente</string>
+    <string name="moderar_incidente">Actualizar estado o gravedad</string>
+    <string name="compartir_incidente">Compartir reporte</string>
+    <string name="detalle_reporte">Detalle del reporte</string>
+    <string name="notificaciones_reportes">Cambios de estado</string>
+    <string name="notificacion_reporte">%1$s · %2$s → %3$s</string>
     <string name="app_name">Cadeate Seguro</string>
 
     <!-- Bienvenida -->

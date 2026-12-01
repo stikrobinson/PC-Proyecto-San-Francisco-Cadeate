@@ -1,23 +1,27 @@
 package ec.edu.espol.cadeate.ui.main
 
+import android.app.AlertDialog
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.View
+import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.PopupMenu
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import ec.edu.espol.cadeate.R
+import ec.edu.espol.cadeate.data.remote.resultadoApi
+import ec.edu.espol.cadeate.data.repository.IncidentesRepository
+import ec.edu.espol.cadeate.data.repository.etiquetaEstado
 import ec.edu.espol.cadeate.domain.model.Reporte
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import android.app.AlertDialog
-import android.widget.Toast
-import android.widget.PopupMenu
 
 class ReportesFragment : Fragment(R.layout.fragment_reportes) {
 
@@ -35,9 +39,7 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
             this,
             ReporteViewModelFactory(
                 requireContext(),
-                usuario.id,
-                usuario.codigoComuna,
-                usuario.rol
+                usuario.id
             )
         )[ReporteViewModel::class.java]
 
@@ -51,6 +53,36 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
 
         reporteViewModel.cantidadReportes.observe(viewLifecycleOwner) { cantidad ->
             tvCantidad.text = "$cantidad reportes registrados"
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        reporteViewModel.actualizarPropios()
+        val main = requireActivity() as MainActivity
+        val aviso = view?.findViewById<Button>(R.id.btnNotificacionesReportes) ?: return
+        val repositorio = IncidentesRepository(main.api)
+        operarApi({
+            resultadoApi { repositorio.notificaciones() }.getOrNull().orEmpty()
+        }) { cambios ->
+            aviso.visibility = if (cambios.isEmpty()) View.GONE else View.VISIBLE
+            aviso.setOnClickListener {
+                val etiquetas = cambios.map { evento ->
+                    getString(
+                        R.string.notificacion_reporte,
+                        evento.getString("id_incidente").take(8),
+                        etiquetaEstado(evento.getString("estado_anterior")),
+                        etiquetaEstado(evento.getString("estado_nuevo"))
+                    )
+                }
+                AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.notificaciones_reportes)
+                    .setItems(etiquetas.toTypedArray()) { _, indice ->
+                        main.abrirDetalleRemoto(cambios[indice].getString("id_incidente"))
+                    }
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show()
+            }
         }
     }
 
@@ -74,7 +106,12 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
             orientation = LinearLayout.VERTICAL
 
             setOnClickListener {
-                (requireActivity() as MainActivity).abrirDetalleReporte(reporte.id)
+                val main = requireActivity() as MainActivity
+                if (reporte.estadoSincronizacion == "SINCRONIZADO" && reporte.uuid != null) {
+                    main.abrirDetalleRemoto(reporte.uuid)
+                } else {
+                    main.abrirDetalleReporte(reporte.id)
+                }
             }
 
             setPadding(36, 36, 36, 36)
@@ -246,13 +283,13 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
             when (reporte.estadoSincronizacion) {
 
                 "BORRADOR" -> Triple(
-                    "Guardado en mi dispositivo",
+                    reporte.problemaEnvio ?: "Guardado en mi dispositivo",
                     R.color.azul_primario,
                     R.color.azul_claro
                 )
 
                 "PENDIENTE_ENVIO" -> Triple(
-                    "Enviando reporte...",
+                    "Pendiente de envío",
                     R.color.naranja,
                     R.color.naranja_claro
                 )

@@ -97,6 +97,35 @@ class ReportesTests(APITestCase):
         self.assertTrue(respuesta.data["tiene_foto"])
         self.assertNotIn("foto_ruta", respuesta.data)
 
+    def test_confirmacion_reutiliza_fecha_y_expone_estado_solo_al_dueno(self):
+        creada = self.crear_reporte()
+        repetida = self.crear_reporte()
+        self.assertEqual(creada.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(repetida.status_code, status.HTTP_200_OK)
+        ruta = creada["Location"]
+        self.assertEqual(ruta, repetida["Location"])
+        Incidente.objects.filter(pk=self.uuid).update(estado=Incidente.Estado.VALIDADO)
+        respuesta = self.client.get(ruta)
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        self.assertEqual(respuesta.data, {
+            "id_incidente": str(self.uuid),
+            "fecha_hora": creada.data["fecha_hora"],
+            "estado": Incidente.Estado.VALIDADO,
+        })
+        self.autenticar(self.otro_usuario)
+        self.assertEqual(self.client.get(ruta).status_code, status.HTTP_404_NOT_FOUND)
+
+    def test_categoria_inactiva_rechaza_envios_nuevos_y_permite_reintento(self):
+        self.assertEqual(self.crear_reporte().status_code, status.HTTP_201_CREATED)
+        self.categoria.activa = False
+        self.categoria.save(update_fields=["activa"])
+        self.assertEqual(self.crear_reporte().status_code, status.HTTP_200_OK)
+        respuesta = self.crear_reporte(id_incidente=str(uuid4()))
+        self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("id_categoria", respuesta.data)
+        self.assertEqual(Incidente.objects.count(), 1)
+        self.assertEqual(len(self.archivos()), 1)
+
     def test_rechaza_datos_invalidos_antes_de_guardar(self):
         campos = (
             ("id_incidente", "uuid-invalido"),
@@ -213,11 +242,12 @@ class ReportesTests(APITestCase):
         self.assertEqual(respuesta.data["count"], 1)
         reporte = respuesta.data["results"][0]
         self.assertEqual(reporte["id_incidente"], str(visible.pk))
+        self.assertEqual(reporte["categoria_nombre"], self.categoria.nombre)
         self.assertEqual(
             set(reporte),
             {
                 "id_incidente", "id_categoria", "fecha_hora", "gravedad",
-                "afecta_vulnerables", "estado",
+                "afecta_vulnerables", "estado", "categoria_nombre",
             },
         )
         recibidos = self.client.get(self.url, {"estado": "recibido"})

@@ -5,18 +5,20 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ec.edu.espol.cadeate.data.remote.resultadoApi
+import ec.edu.espol.cadeate.data.repository.IncidentesRepository
 import ec.edu.espol.cadeate.domain.model.Reporte
 import ec.edu.espol.cadeate.domain.repository.ReporteRepository
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import ec.edu.espol.cadeate.domain.model.Rol
 
 
 class ReporteViewModel(
     private val repository: ReporteRepository,
     private val usuarioId: String,
-    private val codigoComuna: String,
-    private val rol: Rol
+    private val remotos: IncidentesRepository,
+    private val programarEnvio: () -> Unit
 ) : ViewModel() {
     private val _estadoRegistro = MutableLiveData<String?>()
     val estadoRegistro: LiveData<String?> = _estadoRegistro
@@ -30,16 +32,18 @@ class ReporteViewModel(
     private val _cantidadReportes = MutableLiveData<Int>()
     val cantidadReportes: LiveData<Int> = _cantidadReportes
 
+    private val propiosRemotos = MutableStateFlow(emptyList<Reporte>())
+
     init {
         observarReportes()
-        observarCantidad()
     }
 
     fun registrarReporte(reporte: Reporte) {
         viewModelScope.launch {
             repository.registrarReporte(reporte).fold(
                 onSuccess = {
-                    _estadoRegistro.value = "Reporte registrado correctamente"
+                    programarEnvio()
+                    _estadoRegistro.value = "Reporte guardado para enviar"
                 },
                 onFailure = {
                     _estadoRegistro.value = "No se pudo registrar el reporte"
@@ -50,24 +54,36 @@ class ReporteViewModel(
 
     private fun observarReportes() {
         viewModelScope.launch {
-            repository.obtenerReportes(usuarioId).collect { lista ->
+            combine(repository.obtenerReportes(usuarioId), propiosRemotos) { locales, recibidos ->
+                val recibidosPorUuid = recibidos.associateBy { it.uuid }
+                val localesPorUuid = locales.mapNotNull { it.uuid }.toSet()
+                val combinados = locales.map { local ->
+                    recibidosPorUuid[local.uuid]?.copy(
+                        id = local.id,
+                        nombreUsuario = local.nombreUsuario,
+                        telefonoUsuario = local.telefonoUsuario,
+                    ) ?: local
+                } + recibidos.filter { it.uuid !in localesPorUuid }
+                combinados.sortedByDescending { it.fechaRegistro }
+            }.collect { lista ->
                 _reportes.value = lista
+                _cantidadReportes.value = lista.size
             }
         }
     }
 
-    fun observarReportesComunitarios(codigoComuna: String) {
+    fun actualizarPropios() {
         viewModelScope.launch {
-            repository.obtenerReportesPorComunidad(codigoComuna).collect { lista ->
-                _reportesComunitarios.value = lista
+            resultadoApi { remotos.propios(usuarioId) }.onSuccess {
+                propiosRemotos.value = it
             }
         }
     }
 
-    private fun observarCantidad() {
+    fun observarReportesComunitarios() {
         viewModelScope.launch {
-            repository.contarReportes(usuarioId).collect { cantidad ->
-                _cantidadReportes.value = cantidad
+            resultadoApi { remotos.comunitarios() }.onSuccess {
+                _reportesComunitarios.value = it
             }
         }
     }
@@ -75,9 +91,11 @@ class ReporteViewModel(
     fun actualizarReporteBorrador(
         reporteId: Int,
         tipoIncidente: String,
+        categoriaId: Int,
         gravedad: String,
         personasVulnerables: Boolean,
         descripcion: String,
+        fotoLocal: String?,
         alFinalizar: (Boolean) -> Unit
     ) {
         viewModelScope.launch {
@@ -85,11 +103,14 @@ class ReporteViewModel(
                 reporteId = reporteId,
                 usuarioId = usuarioId,
                 tipoIncidente = tipoIncidente,
+                categoriaId = categoriaId,
                 gravedad = gravedad,
                 personasVulnerables = personasVulnerables,
-                descripcion = descripcion
+                descripcion = descripcion,
+                fotoLocal = fotoLocal
             )
 
+            if (resultado.isSuccess) programarEnvio()
             alFinalizar(resultado.isSuccess)
         }
     }

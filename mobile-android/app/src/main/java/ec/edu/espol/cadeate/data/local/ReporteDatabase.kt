@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [ReporteEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class ReporteDatabase : RoomDatabase() {
@@ -143,6 +143,15 @@ abstract class ReporteDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE reportes ADD COLUMN uuid TEXT")
+                db.execSQL("ALTER TABLE reportes ADD COLUMN categoriaId INTEGER")
+                db.execSQL("ALTER TABLE reportes ADD COLUMN fotoLocal TEXT")
+                db.execSQL("ALTER TABLE reportes ADD COLUMN problemaEnvio TEXT")
+            }
+        }
+
         fun obtenerInstancia(context: Context): ReporteDatabase {
 
             return INSTANCE ?: synchronized(this) {
@@ -157,7 +166,8 @@ abstract class ReporteDatabase : RoomDatabase() {
                         MIGRATION_2_3,
                         MIGRATION_3_4,
                         MIGRATION_4_5,
-                        MIGRATION_5_6
+                        MIGRATION_5_6,
+                        MIGRATION_6_7
                     )
                     .build()
 

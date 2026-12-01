@@ -1,8 +1,22 @@
+import java.net.URI
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
 }
+
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use(::load)
+}
+val apiUrl = (localProperties.getProperty("API_BASE_URL") ?: "https://api.invalid/api/")
+    .trim().trimEnd('/') + "/"
+val apiUri = URI(apiUrl)
+require(apiUri.host != null && apiUri.userInfo == null && apiUri.query == null && apiUri.fragment == null)
+require(apiUri.scheme == "https" || (
+    apiUri.scheme == "http" && apiUri.host in listOf("10.0.2.2", "127.0.0.1", "localhost")
+)) { "Usa HTTPS o la dirección local del emulador para API_BASE_URL" }
 
 android {
     namespace = "ec.edu.espol.cadeate"
@@ -20,10 +34,13 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
     }
 
     buildTypes {
         release {
+            val releaseUrl = if (apiUri.scheme == "https") apiUrl else "https://api.invalid/api/"
+            buildConfigField("String", "API_BASE_URL", "\"$releaseUrl\"")
             optimization {
                 enable = false
             }
@@ -34,12 +51,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures {
+        buildConfig = true
         compose = true
         viewBinding = true
     }
 }
 
 dependencies {
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)

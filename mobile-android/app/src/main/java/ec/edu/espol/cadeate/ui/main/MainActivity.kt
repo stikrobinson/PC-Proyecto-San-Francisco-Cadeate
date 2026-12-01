@@ -7,12 +7,18 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.commit
+import androidx.lifecycle.lifecycleScope
 import ec.edu.espol.cadeate.R
+import ec.edu.espol.cadeate.data.remote.ApiException
+import ec.edu.espol.cadeate.data.remote.CadeateApi
+import ec.edu.espol.cadeate.data.remote.resultadoApi
+import ec.edu.espol.cadeate.data.repository.SincronizarReportes
 import ec.edu.espol.cadeate.databinding.ActivityMainBinding
 import ec.edu.espol.cadeate.domain.model.Rol
 import ec.edu.espol.cadeate.domain.model.Usuario
 import ec.edu.espol.cadeate.ui.bienvenida.BienvenidaActivity
 import ec.edu.espol.cadeate.util.SesionManager
+import kotlinx.coroutines.launch
 
 /**
  * Contenedor de la pantalla principal. La barra inferior cambia según el rol
@@ -24,6 +30,7 @@ class MainActivity : AppCompatActivity() {
 
     lateinit var usuario: Usuario
         private set
+    val api get() = CadeateApi(requireNotNull(usuario.token))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -38,6 +45,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         usuario = enSesion
+        SincronizarReportes.programar(applicationContext, usuario.id)
 
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
@@ -59,6 +67,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (!::usuario.isInitialized) return
+        lifecycleScope.launch {
+            resultadoApi { api.objeto("auth/perfil/") }.onFailure { error ->
+                if (error is ApiException && error.status == 401) cerrarSesionVencida()
+            }
+        }
+    }
+
+    fun cerrarSesionVencida() {
+        if (isFinishing) return
+        SesionManager(this).cerrar()
+        startActivity(
+            Intent(this, BienvenidaActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        )
+        finish()
+    }
+
     /** Llamado por las tarjetas de la pantalla principal. */
     fun navegarA(destino: Destino) {
         when (destino) {
@@ -66,10 +94,12 @@ class MainActivity : AppCompatActivity() {
             is Destino.Pantalla -> {
                 val titulo = getString(destino.titulo)
 
-                val fragment = if (destino.titulo == R.string.accion_categorias) {
-                    CategoriasFragment()
-                } else {
-                    PlaceholderFragment.nueva(titulo)
+                val fragment = when (destino.titulo) {
+                    R.string.accion_categorias -> CategoriasFragment()
+                    R.string.accion_info_preventiva -> ContenidoFragment()
+                    R.string.accion_registrar -> ReportarFragment()
+                    R.string.accion_mis_reportes -> ReportesFragment()
+                    else -> PlaceholderFragment.nueva(titulo)
                 }
 
                 supportFragmentManager.commit {
@@ -82,6 +112,16 @@ class MainActivity : AppCompatActivity() {
                 binding.toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
             }
         }
+    }
+
+    fun abrirDetalleRemoto(uuid: String) {
+        supportFragmentManager.commit {
+            setReorderingAllowed(true)
+            replace(R.id.contenedor, DetalleIncidenteRemotoFragment.nueva(uuid))
+            addToBackStack("detalle_remoto")
+        }
+        binding.toolbar.title = getString(R.string.detalle_reporte)
+        binding.toolbar.setNavigationIcon(R.drawable.ic_arrow_back)
     }
 
     fun abrirDetalleReporte(reporteId: Int) {
@@ -135,6 +175,7 @@ class MainActivity : AppCompatActivity() {
         R.id.nav_inicio -> HomeFragment()
         R.id.nav_reportar -> ReportarFragment()
         R.id.nav_reportes -> ReportesFragment()
+        R.id.nav_pendientes -> PendientesFragment()
         R.id.nav_mapa -> MapaFragment()
         R.id.nav_usuarios -> UsuariosFragment()
         R.id.nav_categorias -> CategoriasFragment()

@@ -12,13 +12,11 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.addTextChangedListener
 import androidx.fragment.app.Fragment
 import ec.edu.espol.cadeate.R
-import ec.edu.espol.cadeate.data.repository.AuthRepositoryFake
+import ec.edu.espol.cadeate.data.repository.UsuariosRepository
 import ec.edu.espol.cadeate.domain.model.Rol
 import ec.edu.espol.cadeate.domain.model.Usuario
 
 class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
-
-    private val repositorio = AuthRepositoryFake()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -27,7 +25,8 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
         val spinner = view.findViewById<Spinner>(R.id.spFiltroRol)
         val contenedor = view.findViewById<LinearLayout>(R.id.contenedorUsuarios)
 
-        var usuarios = repositorio.obtenerUsuarios()
+        val repositorio = UsuariosRepository((requireActivity() as MainActivity).api)
+        var usuarios = emptyList<Usuario>()
 
         val usuarioActual = (requireActivity() as MainActivity).usuario
 
@@ -43,10 +42,6 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
             android.R.layout.simple_spinner_dropdown_item,
             roles
         )
-
-        fun actualizarLista() {
-            usuarios = repositorio.obtenerUsuarios()
-        }
 
         lateinit var mostrarOpcionesUsuario: (Usuario, View) -> Unit
 
@@ -217,8 +212,10 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
         }
 
         fun refrescar() {
-            actualizarLista()
-            mostrarUsuarios()
+            operarApi({ repositorio.obtenerUsuarios() }) { resultados ->
+                usuarios = resultados
+                mostrarUsuarios()
+            }
         }
 
         fun cambiarRol(usuario: Usuario) {
@@ -240,28 +237,28 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
 
                     val nuevoRol = rolesDisponibles[posicion]
 
-                    val correcto = repositorio.actualizarRol(
-                        usuario.id,
-                        nuevoRol
-                    )
-
-                    if (correcto) {
-                        Toast.makeText(
-                            requireContext(),
-                            "Rol actualizado correctamente.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-
-                        refrescar()
-                    } else {
-                        Toast.makeText(
-                            requireContext(),
-                            "No se puede quitar el rol al último administrador activo.",
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
-
                     dialog.dismiss()
+                    if (nuevoRol == usuario.rol) return@setSingleChoiceItems
+
+                    fun guardar(password: String? = null) {
+                        operarApi({ repositorio.actualizarRol(usuario.id, nuevoRol, password) }) {
+                            refrescar()
+                        }
+                    }
+                    if (nuevoRol == Rol.CIUDADANO) {
+                        guardar()
+                    } else {
+                        val campo = EditText(requireContext()).apply {
+                            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+                        }
+                        AlertDialog.Builder(requireContext())
+                            .setTitle("Contraseña inicial para ${usuario.nombre}")
+                            .setView(campo)
+                            .setNegativeButton("Cancelar", null)
+                            .setPositiveButton("Guardar") { _, _ -> guardar(campo.text.toString()) }
+                            .show()
+                    }
                 }
                 .setNegativeButton("Cancelar", null)
                 .show()
@@ -276,7 +273,6 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
             menu.menu.add(
                 if (usuario.activo) "Desactivar cuenta" else "Activar cuenta"
             )
-            menu.menu.add("Eliminar cuenta")
 
             menu.setOnMenuItemClickListener { item ->
 
@@ -302,72 +298,9 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
                                 Toast.LENGTH_LONG
                             ).show()
                         } else {
-                            val nuevoEstado = !usuario.activo
-
-                            val correcto = repositorio.cambiarEstado(
-                                usuario.id,
-                                nuevoEstado
-                            )
-
-                            if (correcto) {
-                                Toast.makeText(
-                                    requireContext(),
-                                    if (nuevoEstado) {
-                                        "Cuenta activada."
-                                    } else {
-                                        "Cuenta desactivada."
-                                    },
-                                    Toast.LENGTH_SHORT
-                                ).show()
-
+                            operarApi({ repositorio.cambiarEstado(usuario.id, !usuario.activo) }) {
                                 refrescar()
-                            } else {
-                                Toast.makeText(
-                                    requireContext(),
-                                    "No puedes desactivar al último administrador activo.",
-                                    Toast.LENGTH_LONG
-                                ).show()
                             }
-                        }
-                    }
-
-                    "Eliminar cuenta" -> {
-                        if (usuario.id == usuarioActual.id) {
-                            Toast.makeText(
-                                requireContext(),
-                                "No puedes eliminar tu propia cuenta.",
-                                Toast.LENGTH_LONG
-                            ).show()
-                        } else {
-                            AlertDialog.Builder(requireContext())
-                                .setTitle("Eliminar cuenta")
-                                .setMessage(
-                                    "¿Estás seguro de eliminar la cuenta de ${usuario.nombre}? Esta acción no se puede deshacer."
-                                )
-                                .setNegativeButton("Cancelar", null)
-                                .setPositiveButton("Eliminar") { _, _ ->
-
-                                    val correcto = repositorio.eliminarUsuario(
-                                        usuario.id
-                                    )
-
-                                    if (correcto) {
-                                        Toast.makeText(
-                                            requireContext(),
-                                            "Usuario eliminado.",
-                                            Toast.LENGTH_SHORT
-                                        ).show()
-
-                                        refrescar()
-                                    } else {
-                                        Toast.makeText(
-                                            requireContext(),
-                                            "No se puede eliminar al último administrador activo.",
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    }
-                                }
-                                .show()
                         }
                     }
                 }
@@ -395,6 +328,6 @@ class UsuariosFragment : Fragment(R.layout.fragment_usuarios) {
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
             }
 
-        mostrarUsuarios()
+        refrescar()
     }
 }

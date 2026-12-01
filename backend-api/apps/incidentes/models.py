@@ -8,6 +8,7 @@ class CategoriaIncidente(models.Model):
     id_categoria = models.AutoField(primary_key=True)
     nombre = models.CharField(max_length=100, unique=True)
     descripcion = models.CharField(max_length=250, null=True, blank=True)
+    activa = models.BooleanField(default=True)
 
     class Meta:
         db_table = "categoria_incidente"

@@ -28,6 +28,14 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Añadido
 
+- **mobile:** inicia sesión y conecta las pantallas administrativas con la API. Los reportes con fotografía y GPS se sincronizan por UUID con WorkManager, y el Comité puede revisar sus pendientes (RF-01 a RF-05, RF-07 y CU-03).
+- **backend:** documentación del contrato REST y prueba integrada de los tres roles (05-027).
+- **backend:** bandeja opcional de cambios de estado de reportes propios (05-026, RN-28).
+- **backend:** confirmación de recepción y consulta privada del estado por UUID (05-025, RN-29).
+- **backend:** consulta autenticada de las publicaciones preventivas activas para todos los roles (05-024, RF-07 y RN-24).
+- **backend:** gestión administrativa de publicaciones preventivas, con opción de ocultarlas (05-023, CU-04 y RN-23 a RN-25).
+- **backend:** gestión administrativa de categorías con altas, edición, activación y eliminación de categorías sin incidentes (05-022, RN-09).
+- **backend:** consulta administrativa de usuarios, asignación de roles y control de acceso de cuentas (05-021, RN-05 y RN-06).
 - **backend:** último validador e historial de cambios de estado y gravedad registrados en la misma transacción (05-020, CU-03).
 - **backend:** ajuste de gravedad y transición a atendido desde la API del Comité (05-019, RF-08, RN-15 y RN-16).
 - **backend:** validación y rechazo de incidentes recibidos por el Comité (05-018, CU-03, RN-15).
@@ -55,6 +63,8 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 - **docs:** los README raíz, `mobile-android` y `backend-api` reflejan las nuevas tecnologías. Quedan pendientes de actualizar las secciones 5.2 a 5.4, el diagrama de clases y el diccionario de datos de la Ficha Técnica (por ejemplo, el UUID de `CHAR(36)` a `CHAR(32)` en Django).
 
 ### Corregido
+
+- **backend:** el registro valida el código de comuna y evita duplicados entre formatos locales e internacionales del mismo teléfono (05-002 y 05-003).
 
 ### Eliminado
 

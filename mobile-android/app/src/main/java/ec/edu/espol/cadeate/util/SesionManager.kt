@@ -4,10 +4,7 @@ import android.content.Context
 import ec.edu.espol.cadeate.domain.model.Rol
 import ec.edu.espol.cadeate.domain.model.Usuario
 
-/**
- * Guarda el usuario en sesión (SharedPreferences) para esta etapa sin autenticación real.
- * Cuando exista la API, aquí se guardaría el token en lugar de los datos del usuario.
- */
+/** Conserva el token y el perfil de la sesión en el espacio privado de la app. */
 class SesionManager(context: Context) {
 
     private val prefs = context.applicationContext
@@ -18,12 +15,14 @@ class SesionManager(context: Context) {
             .putString(K_ID, usuario.id)
             .putString(K_NOMBRE, usuario.nombre)
             .putString(K_TELEFONO, usuario.telefono)
-            .putString(K_CODIGO, usuario.codigoComuna)
+            .remove(K_CODIGO)
+            .putString(K_TOKEN, requireNotNull(usuario.token))
             .putString(K_ROL, usuario.rol.name)
             .apply()
     }
 
     fun obtener(): Usuario? {
+        val token = prefs.getString(K_TOKEN, null) ?: return null
         val id = prefs.getString(K_ID, null) ?: return null
         val rol = runCatching { Rol.valueOf(prefs.getString(K_ROL, "").orEmpty()) }
             .getOrNull() ?: return null
@@ -31,8 +30,9 @@ class SesionManager(context: Context) {
             id = id,
             nombre = prefs.getString(K_NOMBRE, "").orEmpty(),
             telefono = prefs.getString(K_TELEFONO, "").orEmpty(),
-            codigoComuna = prefs.getString(K_CODIGO, "").orEmpty(),
-            rol = rol
+            codigoComuna = "",
+            rol = rol,
+            token = token
         )
     }
 
@@ -45,5 +45,6 @@ class SesionManager(context: Context) {
         const val K_TELEFONO = "telefono"
         const val K_CODIGO = "codigo_comuna"
         const val K_ROL = "rol"
+        const val K_TOKEN = "token"
     }
 }

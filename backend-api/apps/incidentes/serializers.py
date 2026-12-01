@@ -4,7 +4,7 @@ from django.urls import reverse
 from rest_framework import serializers
 
 from .fotos import validar_foto
-from .models import CategoriaIncidente, Incidente
+from .models import CategoriaIncidente, Incidente, IncidenteAuditoria
 
 
 class CategoriaIncidenteSerializer(serializers.ModelSerializer):
@@ -46,17 +46,35 @@ class IncidenteCreacionSerializer(serializers.Serializer):
 
 class IncidenteComunitarioSerializer(serializers.ModelSerializer):
     id_categoria = serializers.IntegerField(source="categoria_id", read_only=True)
+    categoria_nombre = serializers.CharField(source="categoria.nombre", read_only=True)
 
     class Meta:
         model = Incidente
         fields = (
             "id_incidente",
             "id_categoria",
+            "categoria_nombre",
             "fecha_hora",
             "gravedad",
             "afecta_vulnerables",
             "estado",
         )
+        read_only_fields = fields
+
+
+class IncidenteRecepcionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Incidente
+        fields = ("id_incidente", "fecha_hora", "estado")
+        read_only_fields = fields
+
+
+class IncidenteNotificacionSerializer(serializers.ModelSerializer):
+    id_incidente = serializers.UUIDField(source="incidente_id", read_only=True)
+
+    class Meta:
+        model = IncidenteAuditoria
+        fields = ("id", "id_incidente", "estado_anterior", "estado_nuevo", "fecha_hora")
         read_only_fields = fields
 
 
@@ -93,24 +111,11 @@ class IncidenteFiltrosSerializer(serializers.Serializer):
     estado = serializers.ChoiceField(choices=Incidente.Estado.choices, required=False)
 
 
-class IncidenteDetalleComunitarioSerializer(IncidenteComunitarioSerializer):
-    categoria_nombre = serializers.CharField(source="categoria.nombre", read_only=True)
-
-    class Meta(IncidenteComunitarioSerializer.Meta):
-        fields = (*IncidenteComunitarioSerializer.Meta.fields, "categoria_nombre")
-        read_only_fields = fields
-
-
 class IncidenteDetallePrivadoSerializer(IncidentePropioSerializer):
-    categoria_nombre = serializers.CharField(source="categoria.nombre", read_only=True)
     foto_url = serializers.SerializerMethodField()
 
     class Meta(IncidentePropioSerializer.Meta):
-        fields = (
-            *IncidentePropioSerializer.Meta.fields,
-            "categoria_nombre",
-            "foto_url",
-        )
+        fields = (*IncidentePropioSerializer.Meta.fields, "foto_url")
         read_only_fields = fields
 
     def get_foto_url(self, incidente):

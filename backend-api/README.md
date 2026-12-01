@@ -149,8 +149,15 @@ Las rutas terminan en `/`, convención por defecto de DRF.
 | ✅ Implementado | `GET` | `/api/incidentes/{uuid}/` | Detalle según la cuenta y el estado del incidente. | Autenticado |
 | ✅ Implementado | `GET` | `/api/incidentes/{uuid}/foto/` | Fotografía privada del incidente. | Creador o Comité |
 | ✅ Implementado | `PATCH` | `/api/incidentes/{uuid}/validacion/` | Valida, rechaza, ajusta la gravedad o marca como atendido. | Comité |
-| 🔲 Pendiente | `GET` | `/api/contenido-preventivo/` | Consulta de contenido preventivo. | Autenticado |
-| 🔲 Pendiente | `POST` / `PUT` / `DELETE` | `/api/contenido-preventivo/[{id}/]` | Gestión de contenido. | Administrador |
+| ✅ Implementado | `GET` | `/api/incidentes/{uuid}/recepcion/` | Confirmación y estado actual del reporte. | Creador |
+| ✅ Implementado | `GET` | `/api/incidentes/notificaciones/` | Historial de cambios de estado con notificaciones habilitadas. | Creador |
+| ✅ Implementado | `GET` | `/api/usuarios/` | Lista paginada de cuentas. | Administrador |
+| ✅ Implementado | `GET` / `PATCH` | `/api/usuarios/{id}/` | Consulta, activación, desactivación y asignación de roles. | Administrador |
+| ✅ Implementado | `GET` / `POST` | `/api/admin/categorias/` | Lista completa y creación de categorías. | Administrador |
+| ✅ Implementado | `GET` / `PUT` / `PATCH` / `DELETE` | `/api/admin/categorias/{id}/` | Consulta, actualización y eliminación de una categoría. | Administrador |
+| ✅ Implementado | `GET` | `/api/contenido-preventivo/` y `/api/contenido-preventivo/{id}/` | Consulta de publicaciones activas. | Autenticado |
+| ✅ Implementado | `GET` / `POST` | `/api/admin/contenido-preventivo/` | Lista completa y publicación. | Administrador |
+| ✅ Implementado | `GET` / `PUT` / `PATCH` / `DELETE` | `/api/admin/contenido-preventivo/{id}/` | Consulta, actualización y eliminación de una publicación. | Administrador |
 
 #### `POST /api/auth/registro/`
 
@@ -169,7 +176,7 @@ Registra un nuevo usuario con rol **Ciudadano** por defecto. No requiere autenti
 | Campo | Tipo | Obligatorio | Notas |
 |-------|------|-------------|-------|
 | `nombre_completo` | string | ✅ | Máximo 100 caracteres. |
-| `telefono` | string | ✅ | Máximo 15 caracteres. Debe ser único en el sistema (RN-01). |
+| `telefono` | string | ✅ | Teléfono ecuatoriano fijo o móvil, con `0` inicial o `+593`. Se almacena con `0` inicial y debe ser único (RN-01, RN-02). |
 | `codigo_comuna` | string | ✅ | Valida pertenencia a la comunidad (RN-03). No se devuelve en la respuesta. |
 
 **Respuesta exitosa** — `201 Created`
@@ -190,7 +197,7 @@ Registra un nuevo usuario con rol **Ciudadano** por defecto. No requiere autenti
 
 | Código | Situación | Cuerpo de ejemplo |
 |--------|-----------|-------------------|
-| `400 Bad Request` | Falta un campo obligatorio o el teléfono ya existe. | `{"telefono": ["Ya existe usuario con este Teléfono."]}` |
+| `400 Bad Request` | Campo obligatorio, teléfono inválido o duplicado, o código de comuna incorrecto. | `{"codigo_comuna": ["El código de comuna no es válido."]}` |
 
 ---
 
@@ -232,7 +239,7 @@ Una sesión ausente o inválida devuelve `401`.
 
 `GET /api/categorias/` acepta sesiones de Ciudadano, Comité y Administrador.
 Envía `Authorization: Bearer <token>`. La API devuelve `200` con un arreglo
-ordenado por nombre. Cada elemento incluye `id_categoria`, `nombre` y
+de categorías activas ordenado por nombre. Cada elemento incluye `id_categoria`, `nombre` y
 `descripcion`, que puede ser `null`. Una sesión ausente o inválida devuelve `401`.
 
 ### Envío y consulta de incidentes (05-007 a 05-015)
@@ -244,7 +251,7 @@ de `GET /api/categorias/`.
 | Campo | Requisito |
 |-------|-----------|
 | `id_incidente` | UUID del reporte. |
-| `id_categoria` | Identificador de una categoría existente. |
+| `id_categoria` | Identificador de una categoría activa para reportes nuevos. |
 | `latitud`, `longitud` | Valores decimales finitos entre −90 y 90 y entre −180 y 180, respectivamente. MySQL representa −180 como 180. |
 | `foto` | Archivo JPEG o PNG estático de hasta 5 MiB y 24 megapíxeles. |
 | `gravedad` | `Bajo`, `Medio` o `Alto`. Por defecto `Bajo`. |
@@ -320,6 +327,56 @@ una entrada de auditoría con la cuenta del Comité, fecha y valores anteriores
 y nuevos de estado y gravedad. El cambio y el historial se guardan juntos.
 Las respuestas de la API omiten la identidad del validador y los reintentos
 sin cambios no agregan otra entrada.
+
+### Administración de usuarios y categorías (05-021 y 05-022)
+
+`GET /api/usuarios/` devuelve `count`, `next`, `previous` y `results`. Cada resultado incluye `id_usuario`, `nombre_completo`, `telefono`, `rol` y `activo`. Cambia el rol o el acceso con `PATCH /api/usuarios/{id}/`. Al asignar el rol Comité o Administrador, envía `password` con la contraseña personal de la cuenta. La respuesta omite las credenciales. Los cambios de rol o acceso invalidan las sesiones ya emitidas. La cuenta que hace la solicitud y las cuentas de Django Admin se administran fuera de este endpoint.
+
+```json
+{
+  "activo": false
+}
+```
+
+Para crear una categoría usa `POST /api/admin/categorias/` con `{"nombre":"Vía bloqueada","descripcion":"Obstrucciones de acceso"}`. Actualiza sus campos o envía `{"activa":false}` mediante `PATCH /api/admin/categorias/{id}/`. Un `DELETE` exitoso devuelve `204`. Si tiene incidentes asociados, devuelve `409` con `{"detail":"Esta categoría tiene incidentes asociados. Puedes desactivarla."}`. La desactivación conserva el historial y permite repetir un envío que el servidor ya recibió.
+
+### Contenido preventivo (05-023 y 05-024)
+
+`POST /api/admin/contenido-preventivo/` admite `titulo`, `contenido` y, opcionalmente, `emoji` y `activa`. El contenido puede ser texto educativo o una URL. El servidor añade `id_contenido` y actualiza `fecha_publicacion` al guardar. El catálogo autenticado devuelve las publicaciones activas y su detalle. El listado administrativo incluye las publicaciones ocultas.
+
+```json
+{
+  "titulo": "Mochila de emergencia",
+  "contenido": "Incluye agua, una linterna y un botiquín.",
+  "emoji": "🎒",
+  "activa": true
+}
+```
+
+### Recepción y cambios de estado (05-025 y 05-026)
+
+Al guardar un reporte nuevo, `POST /api/incidentes/` responde `201`. Un reintento del mismo creador y UUID devuelve `200`. Ambas respuestas incluyen `Location: /api/incidentes/{uuid}/recepcion/` y el estado actual. El creador puede consultar el comprobante privado mediante GET.
+
+```json
+{
+  "id_incidente": "5eb7b8df-ab17-4eaf-bf89-b3cc0406bda2",
+  "fecha_hora": "2026-11-25T10:20:00-05:00",
+  "estado": "recibido"
+}
+```
+
+Con `INCIDENTE_NOTIFICACIONES=true`, `GET /api/incidentes/notificaciones/` devuelve eventos paginados de los reportes propios. Cada evento tiene `id`, `id_incidente`, `estado_anterior`, `estado_nuevo` y `fecha_hora`. Con la opción deshabilitada se devuelve una página vacía. Android presenta estos eventos en **Cambios de estado** de Mis reportes.
+
+### Respuestas de error (05-027)
+
+| Código | Qué debe hacer el cliente | Ejemplo JSON |
+|---|---|---|
+| `400` | Corregir el campo indicado. | `{"id_categoria":["La categoría ya no está disponible."]}` |
+| `401` | Iniciar sesión y volver a intentar. | `{"detail":"La sesión es inválida o ha expirado."}` |
+| `403` | Usar una cuenta con el rol requerido. | `{"detail":"Esta operación requiere el rol Administrador."}` |
+| `404` | Verificar que el recurso esté disponible para la sesión. | `{"detail":"No encontrado."}` |
+| `409` | Consultar el estado actual antes de volver a escribir. | `{"detail":"El incidente no admite esa transición de estado."}` |
+| `429` | Esperar antes de reintentar. | `{"detail":"Solicitud limitada."}` |
 
 ## 3. Estructura del módulo
 
@@ -478,7 +535,8 @@ Nombres propuestos para `.env.example` (ajústalos si el equipo decide otros):
 | `DB_HOST` | Servidor de MySQL. | `localhost` |
 | `DB_PORT` | Puerto de MySQL. | `3306` |
 | `MEDIA_ROOT` | Carpeta donde se guardan las fotografías. | `./media` |
-| `CODIGO_COMUNA` | Código de comuna que se exige al iniciar sesión. | `cambiar-esto` |
+| `CODIGO_COMUNA` | Código de comuna exigido al registrarse e iniciar sesión. | `cambiar-esto` |
+| `INCIDENTE_NOTIFICACIONES` | Habilita el historial de cambios de estado en la API. | `false` |
 
 Estos mismos nombres se usan en el CI (con valores ficticios) y al ejecutar el contenedor Docker. Si `settings.py` empieza a exigir una variable nueva, agrégala a `.env.example` y también al bloque `env:` de `backend-ci.yml` (ver [8.1](#81-qué-ejecuta)).
 
@@ -492,6 +550,8 @@ python manage.py check                               # configuración de Django 
 python manage.py makemigrations --check --dry-run    # falla si falta una migración (CI)
 python manage.py test
 ```
+
+`python manage.py test apps.test_integracion` verifica el flujo de los tres roles con la base de pruebas de MySQL. Cubre registro, asignación de rol, publicación, foto y GPS, reintento por UUID, validación, confirmación de estado y visibilidad comunitaria. Para reproducirlo desde Android, sigue la [prueba con emulador](../mobile-android/README.md#prueba-de-integración-con-android-y-mysql).
 
 Ejecuta estos cuatro comandos antes de abrir un PR: son los mismos que corre el CI, contra un MySQL 8.4 (ver [sección 8](#8-integración-continua-docker-y-publicación)). El `makemigrations --check` falla cuando cambiaste un modelo y olvidaste comitear su migración.
 

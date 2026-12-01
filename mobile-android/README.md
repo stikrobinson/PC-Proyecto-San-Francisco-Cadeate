@@ -49,35 +49,35 @@ Los métodos de dominio que el diagrama de clases de la ficha ubica en las clase
 
 - **Todo reporte se guarda primero en Room**, aunque haya internet. La red nunca bloquea el registro (CU-01, RN-19, RN-20).
 - Room es la capa de acceso sobre SQLite: `Entity` por tabla local, `Dao` con consultas y funciones `suspend`/`Flow`, y una clase `Database`.
-- Cada reporte tiene un **estado de sincronización local** (`pendiente` / `sincronizado`), con índice para consultar rápido los pendientes. Es distinto del estado de seguimiento del incidente (recibido, validado, atendido, RN-16), que lo define el servidor.
-- **Migraciones de Room:** al cambiar el esquema local se escribe una migración explícita y se exporta el esquema versionado. **No se usa migración destructiva** (`fallbackToDestructiveMigration`): borraría los reportes pendientes de sincronizar y violaría la regla de no perder datos antes de la confirmación del servidor.
+- El estado de sincronización local usa `PENDIENTE_ENVIO`, `SINCRONIZADO` y `BORRADOR` para reportes que requieren corrección. El estado del incidente (`recibido`, `validado`, `rechazado` o `atendido`) lo define el servidor.
+- Room conserva los datos mediante migraciones explícitas. La migración 6 → 7 agrega el UUID, la categoría, la referencia a la evidencia y el mensaje de error del envío.
 - El acceso a Room y a la red es **asíncrono** (corrutinas), nunca en el hilo principal.
 
 ### 2.3 UUID generado en el dispositivo
 
-El `id_incidente` es un UUID creado en la app al momento del registro (RN-22) y es la **clave primaria** de la entidad local. Así, un reintento de sincronización envía siempre el mismo identificador y el servidor evita crear duplicados.
+La app crea y guarda un UUID al registrar el reporte (RN-22). Room conserva su identificador entero para la navegación local. WorkManager envía el UUID como `id_incidente` en cada intento.
 
 ### 2.4 Sincronización (CU-02, RN-21)
 
-Reglas que la implementación debe cumplir:
+WorkManager reanuda la cola al recuperar la conectividad:
 
 1. Al detectar conectividad, el módulo consulta los incidentes `pendiente` y los envía a la API **uno por uno**.
 2. Un reporte pasa a `sincronizado` **solo tras recibir confirmación correcta** del servidor.
-3. Si el envío falla, queda `pendiente` y se reintenta después.
+3. Ante un fallo de red o un error temporal, se reintenta después. Si la API rechaza un dato, el reporte vuelve a borrador con el mensaje de error y se puede corregir.
 4. **No se borra ningún dato local** de un reporte pendiente antes de la confirmación.
 5. Si el servidor responde que el UUID ya existía, se trata como éxito (reintento técnico) y se marca `sincronizado`.
 
-Reglas de edición asociadas: el ciudadano solo puede **editar o eliminar reportes aún no enviados** (RN-17, RN-18).
+Se pueden editar o eliminar borradores (RN-17, RN-18). Mientras un reporte está en la cola, la app conserva el contenido asociado a su UUID hasta obtener una respuesta.
 
 ### 2.5 GPS y cámara
 
 - La ubicación se obtiene **solo al registrar un incidente**; no hay seguimiento permanente (5.6.7).
-- Si no se puede obtener la ubicación, se informa al usuario con un mensaje claro (el comportamiento exacto está en [pendientes](#7-pendientes-de-definir)).
+- Si el sistema no entrega la ubicación, la app pide activar el servicio o volver a intentar antes de registrar el reporte.
 - Las fotos pendientes se guardan en el **espacio privado de la app**, no en directorios públicos (5.6.6). En Room se guarda la ruta del archivo, no la imagen.
 
 ### 2.6 Permisos
 
-Se solicitan solo los necesarios: **ubicación, cámara, internet** y, cuando corresponda, **notificaciones** (5.6.8).
+La app requiere Internet y solicita ubicación al registrar (5.6.8). La cámara del dispositivo captura la evidencia a través de un intent. Los cambios de estado aparecen dentro de la app cuando el servidor los habilita.
 
 - Se piden **en el momento de uso**, con un mensaje sencillo que explica el motivo (por ejemplo, "necesitamos la ubicación para registrar dónde ocurrió el evento").
 - Si se rechaza un permiso, la app indica qué funciones no estarán disponibles y permite seguir usando el resto.
@@ -86,7 +86,7 @@ Se solicitan solo los necesarios: **ubicación, cámara, internet** y, cuando co
 
 - Tras el registro inicial (nombre, teléfono, código de comuna) la **sesión persiste**: el usuario no se identifica en cada apertura (5.6.1).
 - Solo debe volver a identificarse si cierra sesión, reinstala, cambia de dispositivo o se revoca su acceso.
-- Los datos de sesión se guardan con el almacenamiento seguro y privado de Android, **separados de la base de reportes** (5.6.6). El mecanismo concreto está en [pendientes](#7-pendientes-de-definir).
+- El token Bearer y el perfil se guardan en preferencias privadas de Android, separadas de Room. Comité y Administrador ingresan también su contraseña personal.
 - La interfaz **solo muestra las funciones del rol**, pero la autorización real la aplica el backend.
 
 ### 2.8 Comunicación segura
@@ -100,7 +100,7 @@ Se solicitan solo los necesarios: **ubicación, cámara, internet** y, cuando co
 
 - Se comparte mediante el mecanismo de compartir del dispositivo (intent); **no hay integración de backend** y la app no pide ni guarda credenciales de WhatsApp (DD-06, 5.6.12).
 - El usuario **confirma voluntariamente** antes de compartir.
-- El mensaje se limita a lo necesario: categoría, gravedad, fecha, descripción y ubicación (RN-27). No incluye datos personales del reportante.
+- El menú de compartir usa el resumen comunitario con la categoría, el estado, la gravedad y la fecha (RN-27).
 
 ### 2.10 Accesibilidad y simplicidad (RNF-01, RNF-04, RNF-05)
 
@@ -159,12 +159,12 @@ mobile-android/
 |-------------|---------|
 | **Git** | Para clonar y colaborar. |
 | **Android Studio** | Versión estable reciente. Incluye el soporte de Kotlin, el JDK y el administrador del SDK de Android. |
-| **JDK 17** | Es la versión con la que compila el CI (Temurin). El JDK que incluye Android Studio es compatible; si compilas desde la terminal, usa también la 17. |
-| **Android SDK** | Plataforma de compilación y versión mínima soportada por definir (ver [pendientes](#7-pendientes-de-definir)). |
+| **JDK** | Gradle 9.5.0 usa JDK 21 para el daemon. El código conserva compatibilidad con Java 17. |
+| **Android SDK** | Plataforma de compilación 37.1, `targetSdk` 36 y `minSdk` 27. |
 | **Dispositivo o emulador Android** | Se recomienda un **teléfono físico** para probar GPS y cámara de forma realista. |
-| **Backend en ejecución** | Para probar la sincronización, levantar [`backend-api`](../backend-api/README.md). Registrar incidentes sin conexión no lo requiere. |
+| **Backend en ejecución** | La identificación inicial y la descarga del catálogo requieren [`backend-api`](../backend-api/README.md). La app puede registrar reportes sin conexión después de obtener ambos. |
 
-La versión de Kotlin y de Room la fija el proyecto Gradle; no hace falta instalarlas aparte.
+El catálogo de Gradle fija Kotlin 2.2.10 y Room 2.8.4. La app usa WorkManager 2.10.1 y OkHttp 4.12.0.
 
 ---
 
@@ -190,18 +190,18 @@ La versión de Kotlin y de Room la fija el proyecto Gradle; no hace falta instal
    ```
 
    - **Emulador:** usa `10.0.2.2`.
-   - **Teléfono físico:** usa la IP de tu computadora en la red local (por ejemplo `http://192.168.x.x:8000/api/`). Ambos deben estar en la misma red.
+   - **Teléfono físico por USB:** ejecuta `adb reverse tcp:8000 tcp:8000` y usa `http://127.0.0.1:8000/api/`. Para una conexión por red usa la URL HTTPS de la API.
    - El puerto `8000` es el predeterminado del servidor de desarrollo de Django.
    - El valor se expone al código mediante `BuildConfig`. Nunca lo escribas directamente en una clase.
    - En el CI este archivo no existe (no se versiona): el workflow lo genera con la variable de repositorio `API_BASE_URL` (ver [7.3](#73-api_base_url-en-el-ci)).
 
-5. **Permite HTTP solo en `debug`.** Verifica que exista `app/src/debug/res/xml/network_security_config.xml` con la excepción del servidor local, referenciada únicamente desde el manifiesto del build `debug`. Para producción la URL debe ser HTTPS.
+5. **Usa el build `debug` para probar por HTTP local.** `app/src/debug/res/xml/network_security_debug.xml` permite los hosts locales de desarrollo. Para producción configura la URL HTTPS.
 
-6. **Levanta el backend** (opcional, solo para sincronizar). Sigue la guía de [`backend-api`](../backend-api/README.md). Si usas un teléfono físico, el servidor debe aceptar conexiones desde la red local.
+6. **Levanta el backend** con MySQL siguiendo la guía de [`backend-api`](../backend-api/README.md).
 
 7. **Ejecuta la app.** Selecciona un emulador o dispositivo y pulsa *Run*. En un teléfono físico activa antes las *Opciones de desarrollador* y la *Depuración USB*.
 
-8. **Concede los permisos** de ubicación y cámara cuando la app los solicite.
+8. **Concede el permiso de ubicación** cuando registres un reporte.
 
 9. **Crea tu rama de trabajo** antes de modificar código:
 
@@ -211,7 +211,7 @@ La versión de Kotlin y de Room la fija el proyecto Gradle; no hace falta instal
 
    Consulta la [convención de ramas y commits](../README.md#6-flujo-de-trabajo-github-flow-y-pull-requests).
 
-> **Cuando cambies el esquema de Room:** sube la versión de la base, escribe la migración, haz que se exporte el esquema a `schemas/` y **comitea ese archivo** junto con el cambio.
+> **Cuando cambies el esquema de Room:** sube la versión de la base y agrega la migración junto con el cambio.
 
 ---
 
@@ -233,19 +233,20 @@ Lo que conviene cubrir con pruebas:
 - **Room:** los DAO se prueban con una base en memoria; las migraciones, con pruebas de migración que comprueben que los reportes `pendiente` se conservan.
 - **Sincronización:** reintentos, respuesta de UUID existente y fallos de red.
 
-Antes de abrir un PR que toque el registro o la sincronización, verifica manualmente este recorrido:
+### Prueba de integración con Android y MySQL
 
-1. Pon el dispositivo en **modo avión** y registra un incidente con foto. Debe quedar `pendiente` y mostrar el mensaje de guardado local.
-2. Con el backend activo, **desactiva el modo avión**. El reporte debe sincronizarse y pasar a `sincronizado`.
-3. Fuerza un reintento (por ejemplo, corta el backend a mitad del envío). No debe haber duplicados en el servidor ni pérdida de datos locales.
-4. Rechaza el permiso de ubicación o de cámara. La app debe explicar qué no podrá hacer y seguir funcionando.
-5. Comparte un reporte por WhatsApp. Debe pedir confirmación y abrir WhatsApp con el mensaje preparado.
+1. Levanta el backend con una base MySQL 8.4 de prueba. Ejecuta `python manage.py migrate` y `python manage.py createsuperuser`. Usa en esta última operación el mismo código de comuna que configuraste para `CODIGO_COMUNA`. Agrega `10.0.2.2` a `DJANGO_ALLOWED_HOSTS` si pruebas en emulador. Activa `INCIDENTE_NOTIFICACIONES=true` antes de levantar el servidor local para probar el historial de estados.
+2. Abre Android con la URL local configurada. Registra una cuenta Ciudadano y otra para el Comité. Ingresa como Administrador, cambia el rol de la segunda cuenta a **Comité** y asígnale una contraseña personal. Desde el panel crea una categoría y una publicación preventiva. Comprueba que ambas aparecen para Ciudadano.
+3. Con la sesión del Ciudadano abierta, entra en **Reportar** para descargar el catálogo. Configura una ubicación en los controles del emulador y toma una foto. Activa el modo avión y guarda el reporte. En **Mis reportes** debe verse **Pendiente de envío**. Recupera la conexión y comprueba que el mismo reporte pase a **Recibido por la parroquia**.
+4. Ingresa como Comité. En **Por validar**, abre el reporte, verifica la evidencia y las coordenadas, ajusta la gravedad y cambia el estado a **Validado**. Debe salir de los pendientes y figurar en el listado comunitario.
+5. Vuelve a ingresar como Ciudadano. Verifica que el estado refleje la validación y que aparezca **Cambios de estado**. Abre el reporte desde otra cuenta y comprueba que la vista comunitaria use el resumen. Pulsa **Compartir reporte** y elige WhatsApp en un dispositivo que lo tenga instalado.
+6. En el backend, ejecuta `python manage.py test apps.test_integracion` para comprobar también la respuesta de un reintento con el mismo UUID, la visibilidad por rol y el acceso a la fotografía.
 
 ---
 
 ## 7. Integración continua y publicación
 
-El workflow [`android-ci.yml`](../.github/workflows/android-ci.yml) se ejecuta en GitHub Actions. La vista general de todos los workflows, las verificaciones obligatorias y las reglas de versionado están en el [README raíz, sección 7](../README.md#7-integración-continua-cicd-y-versionado).
+El workflow [`frontend-ci.yml`](../.github/workflows/frontend-ci.yml) se ejecuta en GitHub Actions. La vista general de los workflows y las reglas de versionado están en el [README raíz, sección 7](../README.md#7-integración-continua-cicd-y-versionado).
 
 ### 7.1 Qué ejecuta
 

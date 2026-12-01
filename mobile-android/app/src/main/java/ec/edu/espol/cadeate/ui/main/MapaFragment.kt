@@ -33,13 +33,11 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
             this,
             ReporteViewModelFactory(
                 requireContext(),
-                usuario.id,
-                usuario.codigoComuna,
-                usuario.rol
+                usuario.id
             )
         )[ReporteViewModel::class.java]
 
-        viewModel.observarReportesComunitarios(usuario.codigoComuna)
+        viewModel.observarReportesComunitarios()
 
         viewModel.reportesComunitarios.observe(viewLifecycleOwner, Observer { reportes ->
 
@@ -69,6 +67,9 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
                         cornerRadius = 28f
                     }
                     elevation = 5f
+                    setOnClickListener {
+                        reporte.uuid?.let((requireActivity() as MainActivity)::abrirDetalleRemoto)
+                    }
                 }
 
                 val parametros = LinearLayout.LayoutParams(

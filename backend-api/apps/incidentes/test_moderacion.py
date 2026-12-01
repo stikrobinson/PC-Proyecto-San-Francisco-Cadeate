@@ -41,6 +41,27 @@ class ModeracionTests(APITestCase):
     def autenticar(self, usuario):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {emitir_sesion(usuario)}")
 
+    def test_notifica_solo_cambios_de_estado_del_creador_cuando_se_habilita(self):
+        self.autenticar(self.comite)
+        for cambio in ({"gravedad": "Alto"}, {"estado": "validado"}):
+            respuesta = self.client.patch(self.validacion, cambio, format="json")
+            self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+
+        url = reverse("incidentes:notificaciones")
+        self.autenticar(self.creador)
+        with override_settings(INCIDENTE_NOTIFICACIONES=False):
+            self.assertEqual(self.client.get(url).data["count"], 0)
+
+        with override_settings(INCIDENTE_NOTIFICACIONES=True):
+            eventos = self.client.get(url).data["results"]
+            self.assertEqual(len(eventos), 1)
+            self.assertEqual(eventos[0]["id_incidente"], str(self.incidente.pk))
+            self.assertEqual(eventos[0]["estado_anterior"], "recibido")
+            self.assertEqual(eventos[0]["estado_nuevo"], "validado")
+            self.assertNotIn("actor", eventos[0])
+            self.autenticar(self.vecino)
+            self.assertEqual(self.client.get(url).data["count"], 0)
+
     def test_detalle_segun_estado_y_cuenta(self):
         self.assertEqual(self.client.get(self.detalle).status_code, 401)
 

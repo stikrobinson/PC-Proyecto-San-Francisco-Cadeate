@@ -7,12 +7,10 @@ import android.view.LayoutInflater
 import android.view.View
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import ec.edu.espol.cadeate.R
 import ec.edu.espol.cadeate.data.local.ReporteDatabase
-import ec.edu.espol.cadeate.data.repository.AuthRepositoryFake
+import ec.edu.espol.cadeate.data.repository.CatalogosRepository
 import ec.edu.espol.cadeate.databinding.FragmentHomeBinding
 import ec.edu.espol.cadeate.databinding.ItemAccionBinding
 import ec.edu.espol.cadeate.domain.model.Rol
@@ -38,9 +36,17 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
 
         if (usuario.rol == Rol.ADMINISTRADOR) {
             mostrarPanelAdministrador(main)
-            observarTotalReportes()
         } else {
             mostrarPanelUsuario(main, config)
+        }
+
+        if (usuario.rol == Rol.CIUDADANO) {
+            val dao = ReporteDatabase.obtenerInstancia(requireContext()).reporteDao()
+            viewLifecycleOwner.lifecycleScope.launch {
+                dao.observarPendientes(usuario.id).collect { cantidad ->
+                    mostrarBanner(R.string.banner_pendiente_sincronizar, cantidad)
+                }
+            }
         }
     }
 
@@ -48,8 +54,6 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         binding.tvBanner.visibility = View.GONE
         binding.contenedorAcciones.visibility = View.GONE
         binding.llPanelAdmin.visibility = View.VISIBLE
-
-        actualizarIndicadoresTemporales()
 
         binding.cardAdminUsuarios.setOnClickListener {
             main.navegarA(Destino.Tab(R.id.nav_usuarios))
@@ -64,47 +68,38 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         }
     }
 
-    private fun actualizarIndicadoresTemporales() {
+    override fun onResume() {
+        super.onResume()
+        val main = activity as? MainActivity ?: return
         if (_binding == null) return
-
-        // Total de cuentas registradas, incluidas las desactivadas.
-        val totalUsuarios = AuthRepositoryFake().obtenerUsuarios().size
-
-        // Solo categorías habilitadas.
-        val totalCategorias = CategoriasTemporales.obtenerActivas().size
-
-        // Solo publicaciones habilitadas.
-        val totalPublicaciones =
-            ContenidoTemporales.publicaciones.count { it.activa }
-
-        binding.tvTotalUsuarios.text = totalUsuarios.toString()
-        binding.tvTotalCategorias.text = totalCategorias.toString()
-        binding.tvTotalPublicaciones.text = totalPublicaciones.toString()
-    }
-
-    private fun observarTotalReportes() {
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-
-                val dao = ReporteDatabase
-                    .obtenerInstancia(requireContext())
-                    .reporteDao()
-
-                dao.obtenerTodosLosReportes().collect { reportes ->
-                    _binding?.tvTotalReportes?.text =
-                        reportes.size.toString()
-                }
+        if (main.usuario.rol == Rol.COMITE) {
+            operarApi({ main.api.objeto("incidentes/pendientes/").getInt("count") }) {
+                mostrarBanner(R.string.banner_por_validar, it)
+            }
+        }
+        if (main.usuario.rol != Rol.ADMINISTRADOR) return
+        val catalogos = CatalogosRepository(main.api)
+        operarApi({
+            listOf(
+                main.api.objeto("usuarios/").getInt("count"),
+                catalogos.categorias().size,
+                catalogos.publicaciones().size,
+                main.api.objeto("incidentes/").getInt("count")
+            )
+        }) { (usuarios, categorias, publicaciones, reportes) ->
+            _binding?.apply {
+                tvTotalUsuarios.text = usuarios.toString()
+                tvTotalCategorias.text = categorias.toString()
+                tvTotalPublicaciones.text = publicaciones.toString()
+                tvTotalReportes.text = reportes.toString()
             }
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-
-        // Actualiza usuarios, categorías y publicaciones
-        // cada vez que el administrador regresa al Inicio.
-        if (_binding != null) {
-            actualizarIndicadoresTemporales()
+    private fun mostrarBanner(texto: Int, cantidad: Int) {
+        _binding?.tvBanner?.apply {
+            visibility = if (cantidad > 0) View.VISIBLE else View.GONE
+            text = getString(texto, cantidad)
         }
     }
 
@@ -115,14 +110,7 @@ class HomeFragment : Fragment(R.layout.fragment_home) {
         binding.llPanelAdmin.visibility = View.GONE
         binding.contenedorAcciones.visibility = View.VISIBLE
 
-        val banner = config.banner
-
-        if (banner != null) {
-            binding.tvBanner.visibility = View.VISIBLE
-            binding.tvBanner.text = getString(banner.texto, banner.cantidad)
-        } else {
-            binding.tvBanner.visibility = View.GONE
-        }
+        binding.tvBanner.visibility = View.GONE
 
         binding.contenedorAcciones.removeAllViews()
 
