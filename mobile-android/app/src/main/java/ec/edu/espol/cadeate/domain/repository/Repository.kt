@@ -38,4 +38,6 @@ interface ReporteRepository  {
     ): Result<Unit>
 
     fun contarReportes(usuarioId: String): Flow<Int>
+
+    suspend fun actualizarEstadoLocal(uuid: String, nuevoEstado: String): Result<Unit>
 }

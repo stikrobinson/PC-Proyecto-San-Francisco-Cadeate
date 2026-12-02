@@ -19,13 +19,10 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import ec.edu.espol.cadeate.R
-import ec.edu.espol.cadeate.data.local.ReporteDatabase
 import ec.edu.espol.cadeate.domain.model.Reporte
 import ec.edu.espol.cadeate.domain.model.Rol
-import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -131,34 +128,6 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
         viewModel.observarReportesComunitarios()
         viewModel.actualizarPropios()
 
-        // Cargar reportes locales desde Room
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val dao = ReporteDatabase.obtenerInstancia(requireContext()).reporteDao()
-                dao.obtenerReportesPorUsuario(usuario.id).collect { locales ->
-                    reportesLocalesList = locales.map { entity ->
-                        Reporte(
-                            id = entity.id,
-                            tipoIncidente = entity.tipoIncidente,
-                            gravedad = entity.gravedad,
-                            personasVulnerables = entity.personasVulnerables,
-                            descripcion = entity.descripcion,
-                            fechaRegistro = entity.fechaRegistro,
-                            estado = entity.estado,
-                            usuarioId = entity.usuarioId,
-                            estadoSincronizacion = entity.estadoSincronizacion,
-                            latitud = entity.latitud,
-                            longitud = entity.longitud,
-                            ubicacionTexto = entity.ubicacionTexto,
-                            uuid = entity.uuid
-                        )
-                    }
-                    actualizarMapa()
-                }
-            } catch (_: Exception) {
-            }
-        }
-
         viewModel.reportes.observe(viewLifecycleOwner) { locales ->
             reportesLocalesList = locales
             actualizarMapa()
@@ -237,10 +206,10 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
 
         // Agrupar reportes que tienen la misma ubicación exacta
         val agrupadosPorUbicacion = todosLosReportes.groupBy { reporte ->
-            val esValidaLat = reporte.latitud in -5.0..2.0
-            val esValidaLon = reporte.longitud in -82.0..-75.0
-            val lat = if (esValidaLat) reporte.latitud else -1.9312
-            val lon = if (esValidaLon) reporte.longitud else -80.7458
+            val esValidaLat = reporte.latitud != 0.0 && reporte.latitud in -5.0..2.0
+            val esValidaLon = reporte.longitud != 0.0 && reporte.longitud in -82.0..-75.0
+            val lat = if (esValidaLat && esValidaLon) reporte.latitud else -1.9312
+            val lon = if (esValidaLat && esValidaLon) reporte.longitud else -80.7458
             Pair(lat, lon)
         }
 
@@ -286,6 +255,16 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
 
         todosLosGeoPoints = geoPoints
         todosLosReportesConPoint = reportesConPoints
+
+        if (reporteSeleccionado != null) {
+            val actualizado = todosLosReportes.find {
+                (it.uuid != null && it.uuid == reporteSeleccionado?.uuid) ||
+                (it.id != 0 && it.id == reporteSeleccionado?.id)
+            }
+            if (actualizado != null) {
+                reporteSeleccionado = actualizado
+            }
+        }
 
         ejecutarAlTenerLayout {
             if (!camaraInicializada) {
@@ -573,6 +552,10 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
     override fun onResume() {
         super.onResume()
         mapView.onResume()
+        if (::viewModel.isInitialized) {
+            viewModel.actualizarPropios()
+            viewModel.observarReportesComunitarios()
+        }
     }
 
     override fun onPause() {

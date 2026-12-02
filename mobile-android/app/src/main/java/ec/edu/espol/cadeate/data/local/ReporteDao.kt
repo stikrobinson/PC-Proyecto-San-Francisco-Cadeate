@@ -110,6 +110,12 @@ interface ReporteDao {
     suspend fun confirmar(id: Int, usuarioId: String, estado: String, fecha: Long): Int
 
     @Query("""
+        UPDATE reportes SET estado = :nuevoEstado
+        WHERE uuid = :uuid AND estado != :nuevoEstado
+    """)
+    suspend fun actualizarEstadoPorUuid(uuid: String, nuevoEstado: String): Int
+
+    @Query("""
         UPDATE reportes SET estadoSincronizacion = 'BORRADOR', problemaEnvio = :mensaje
         WHERE id = :id AND usuarioId = :usuarioId AND estadoSincronizacion = 'PENDIENTE_ENVIO'
     """)

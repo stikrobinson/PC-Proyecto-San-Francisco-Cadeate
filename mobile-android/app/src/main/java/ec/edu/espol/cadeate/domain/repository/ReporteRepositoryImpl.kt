@@ -88,6 +88,11 @@ class ReporteRepositoryImpl(
     override fun contarReportes(usuarioId: String): Flow<Int> {
         return reporteDao.contarReportesPorUsuario(usuarioId)
     }
+
+    override suspend fun actualizarEstadoLocal(uuid: String, nuevoEstado: String): Result<Unit> = resultadoApi {
+        reporteDao.actualizarEstadoPorUuid(uuid, nuevoEstado)
+        Unit
+    }
 }
 
 internal fun ReporteEntity.aReporte() = Reporte(
