@@ -25,5 +25,7 @@ data class Reporte(
     val categoriaId: Int? = null,
     val fotoLocal: String? = null,
     val problemaEnvio: String? = null,
-    val tieneFoto: Boolean = false
+    val tieneFoto: Boolean = false,
+
+    val prioridad: String = "Media"
 )

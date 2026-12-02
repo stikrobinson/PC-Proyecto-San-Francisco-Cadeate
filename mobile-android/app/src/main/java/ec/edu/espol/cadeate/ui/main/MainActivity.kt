@@ -177,10 +177,8 @@ class MainActivity : AppCompatActivity() {
         R.id.nav_reportes -> ReportesFragment()
         R.id.nav_pendientes -> PendientesFragment()
         R.id.nav_mapa -> MapaFragment()
-        R.id.nav_usuarios -> UsuariosFragment()
-        R.id.nav_categorias -> CategoriasFragment()
-        R.id.nav_contenido -> ContenidoFragment()
         R.id.nav_perfil -> PerfilFragment()
+
         else -> PlaceholderFragment.nueva(
             binding.bottomNav.menu.findItem(itemId).title.toString()
         )

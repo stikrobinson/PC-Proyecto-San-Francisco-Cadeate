@@ -66,7 +66,7 @@ class CadeateApi(
     }
 
     suspend fun obtenerFoto(uuid: String): ByteArray =
-        solicitar("incidentes/$uuid/foto/", aceptar = "image/jpeg, image/png")
+        solicitar("incidentes/$uuid/foto/", aceptar = "*/*")
 
     private suspend fun solicitar(
         ruta: String,

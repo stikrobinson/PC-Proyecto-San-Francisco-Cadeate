@@ -43,7 +43,7 @@ internal fun JSONObject.aUsuario() = Usuario(
     id = getInt("id_usuario").toString(),
     nombre = getString("nombre_completo"),
     telefono = getString("telefono"),
-    codigoComuna = "",
+    codigoComuna = optString("codigo_comuna", ""),
     rol = Rol.entries.first { it.etiqueta == getString("rol") },
     activo = optBoolean("activo", true)
 )
