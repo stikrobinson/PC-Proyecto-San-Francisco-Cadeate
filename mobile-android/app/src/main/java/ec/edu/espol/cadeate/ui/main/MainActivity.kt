@@ -172,19 +172,28 @@ class MainActivity : AppCompatActivity() {
 
 
     private fun fragmentParaTab(itemId: Int): Fragment = when (itemId) {
+        // Pantallas compartidas
         R.id.nav_inicio -> HomeFragment()
+        R.id.nav_perfil -> PerfilFragment()
+
+        // Ciudadano
         R.id.nav_reportar -> ReportarFragment()
         R.id.nav_reportes -> ReportesFragment()
-        R.id.nav_pendientes -> PendientesFragment()
         R.id.nav_mapa -> MapaFragment()
-        R.id.nav_perfil -> PerfilFragment()
+
+        // Comité
+        R.id.nav_pendientes -> PendientesFragment()
+
+        // Administrador
+        R.id.nav_usuarios -> UsuariosFragment()
+        R.id.nav_categorias -> CategoriasFragment()
+        R.id.nav_contenido -> ContenidoFragment()
 
         else -> PlaceholderFragment.nueva(
             binding.bottomNav.menu.findItem(itemId).title.toString()
         )
     }
-
-
+    
     private fun mostrarTituloDeTab(
         itemId: Int = binding.bottomNav.selectedItemId
     ) {
