@@ -193,8 +193,7 @@ class MainActivity : AppCompatActivity() {
             binding.bottomNav.menu.findItem(itemId).title.toString()
         )
     }
-
-
+    
     private fun mostrarTituloDeTab(
         itemId: Int = binding.bottomNav.selectedItemId
     ) {
