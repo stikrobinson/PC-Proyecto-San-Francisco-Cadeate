@@ -1,6 +1,7 @@
 
 package ec.edu.espol.cadeate.ui.main
 
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,6 +11,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.Switch
 import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.addTextChangedListener
@@ -42,24 +44,51 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
 
         val usuario = (requireActivity() as MainActivity).usuario
         val esAdministrador = usuario.rol == Rol.ADMINISTRADOR
-        val repositorio = CatalogosRepository((requireActivity() as MainActivity).api)
+        val esComite = usuario.rol == Rol.COMITE
+
+        val repositorio =
+            CatalogosRepository((requireActivity() as MainActivity).api)
+
+        // Preferencias temporales separadas por comuna.
+        val preferencias = requireContext().getSharedPreferences(
+            "contenido_preventivo_comite",
+            Context.MODE_PRIVATE
+        )
+
+        val claveOcultas = "ocultas_${usuario.codigoComuna.ifBlank { "sin_comuna" }}"
+
         var publicaciones = emptyList<Publicacion>()
         lateinit var abrirOpciones: (Publicacion) -> Unit
 
         btnAgregar.visibility =
             if (esAdministrador) View.VISIBLE else View.GONE
 
-        fun mostrarPublicaciones() {
+        fun obtenerOcultas(): MutableSet<String> {
+            return (preferencias.getStringSet(claveOcultas, emptySet())
+                ?: emptySet()).toMutableSet()
+        }
 
+        fun guardarOcultas(ocultas: Set<String>) {
+            preferencias.edit()
+                .putStringSet(claveOcultas, ocultas.toSet())
+                .apply()
+        }
+
+        fun mostrarPublicaciones() {
             contenedor.removeAllViews()
 
             val texto = buscar.text.toString().trim()
+            val ocultas = obtenerOcultas()
 
-            val filtradas = publicaciones.filter {
-                (esAdministrador || it.activa) &&
+            val filtradas = publicaciones.filter { publicacion ->
+                val visibleParaCiudadano =
+                    publicacion.id.toString() !in ocultas
+
+                (esAdministrador || publicacion.activa) &&
+                        (esAdministrador || esComite || visibleParaCiudadano) &&
                         (
-                                it.titulo.contains(texto, ignoreCase = true) ||
-                                        it.descripcion.contains(texto, ignoreCase = true)
+                                publicacion.titulo.contains(texto, ignoreCase = true) ||
+                                        publicacion.descripcion.contains(texto, ignoreCase = true)
                                 )
             }
 
@@ -146,6 +175,7 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
                     )
                 )
 
+                // Opciones exclusivas del Administrador.
                 if (esAdministrador) {
                     val opciones = TextView(requireContext()).apply {
                         text = "⋮"
@@ -153,6 +183,7 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
                         gravity = Gravity.CENTER
                         setTextColor(Color.rgb(91, 110, 132))
                         setPadding(dp(8), 0, dp(4), 0)
+
                         setOnClickListener {
                             abrirOpciones(publicacion)
                         }
@@ -160,9 +191,36 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
 
                     tarjeta.addView(
                         opciones,
+                        LinearLayout.LayoutParams(dp(32), dp(48))
+                    )
+                }
+
+                // Interruptor exclusivo del Comité.
+                if (esComite) {
+                    val interruptor = Switch(requireContext()).apply {
+                        text = "Mostrar"
+                        textSize = 12f
+                        isChecked = publicacion.id.toString() !in ocultas
+
+                        setOnCheckedChangeListener { _, activada ->
+                            val seleccion = obtenerOcultas()
+                            val id = publicacion.id.toString()
+
+                            if (activada) {
+                                seleccion.remove(id)
+                            } else {
+                                seleccion.add(id)
+                            }
+
+                            guardarOcultas(seleccion)
+                        }
+                    }
+
+                    tarjeta.addView(
+                        interruptor,
                         LinearLayout.LayoutParams(
-                            dp(32),
-                            dp(48)
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
                         )
                     )
                 }
@@ -308,7 +366,10 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
 
                         operarApi({
                             repositorio.guardarPublicacion(
-                                titulo, descripcion, emojiSeleccionado, publicacion?.id
+                                titulo,
+                                descripcion,
+                                emojiSeleccionado,
+                                publicacion?.id
                             )
                         }) {
                             buscar.setText("")
@@ -338,8 +399,13 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
 
                         1 -> {
                             operarApi({
-                                repositorio.activarPublicacion(publicacion.id, !publicacion.activa)
-                            }) { recargar() }
+                                repositorio.activarPublicacion(
+                                    publicacion.id,
+                                    !publicacion.activa
+                                )
+                            }) {
+                                recargar()
+                            }
                         }
 
                         2 -> {
@@ -351,8 +417,12 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
                                 .setNegativeButton("Cancelar", null)
                                 .setPositiveButton("Eliminar") { _, _ ->
                                     operarApi({
-                                        repositorio.eliminarPublicacion(publicacion.id)
-                                    }) { recargar() }
+                                        repositorio.eliminarPublicacion(
+                                            publicacion.id
+                                        )
+                                    }) {
+                                        recargar()
+                                    }
                                 }
                                 .show()
                         }
@@ -373,7 +443,6 @@ class ContenidoFragment : Fragment(R.layout.fragment_contenido) {
     }
 
     private fun mostrarDetalle(publicacion: Publicacion) {
-
         AlertDialog.Builder(requireContext())
             .setTitle("${publicacion.emoji} ${publicacion.titulo}")
             .setMessage(publicacion.descripcion)
