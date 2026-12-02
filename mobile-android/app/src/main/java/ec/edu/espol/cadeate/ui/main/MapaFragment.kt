@@ -420,13 +420,7 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
             "Sin descripción disponible."
         }
 
-        val estadoTexto = when (reporte.estado.lowercase(Locale.ROOT)) {
-            "validado", "atendido" -> "Validado"
-            "pendiente" -> "Pendiente"
-            "rechazado" -> "Rechazado"
-            else -> reporte.estado
-        }
-        tvEstado.text = estadoTexto
+        aplicarEstiloEstado(tvEstado, reporte)
 
         btnVerDetalle.setOnClickListener {
             reporte.uuid?.let { uuid ->
@@ -434,6 +428,41 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
             }
         }
     }
+
+    private fun aplicarEstiloEstado(textView: TextView, reporte: Reporte) {
+        val context = textView.context
+        val estadoLower = reporte.estado.lowercase(Locale.ROOT)
+        val sincronizacionLower = reporte.estadoSincronizacion.lowercase(Locale.ROOT)
+
+        val (texto, colorRes, bgRes, iconRes) = when {
+            estadoLower.contains("validad") || estadoLower.contains("atendid") -> {
+                val label = if (estadoLower.contains("atendid")) "Atendido" else "Validado"
+                Triple4(label, R.color.azul_primario, R.drawable.bg_opcion_seleccionada, R.drawable.ic_verified)
+            }
+            estadoLower.contains("pendient") || estadoLower.contains("recibido") -> {
+                Triple4("Pendiente", R.color.naranja, R.drawable.bg_badge_naranja, R.drawable.ic_clock)
+            }
+            estadoLower.contains("sincroniz") || sincronizacionLower == "sincronizado" -> {
+                Triple4("Sincronizado", R.color.verde, R.drawable.bg_badge_verde, R.drawable.ic_check_circle)
+            }
+            else -> {
+                Triple4(reporte.estado, R.color.azul_primario, R.drawable.bg_opcion_seleccionada, R.drawable.ic_verified)
+            }
+        }
+
+        textView.text = texto
+        textView.setTextColor(ContextCompat.getColor(context, colorRes))
+        textView.setBackgroundResource(bgRes)
+
+        val iconDrawable = ContextCompat.getDrawable(context, iconRes)?.mutate()?.apply {
+            setTint(ContextCompat.getColor(context, colorRes))
+            val size = (18 * context.resources.displayMetrics.density).toInt()
+            setBounds(0, 0, size, size)
+        }
+        textView.setCompoundDrawables(iconDrawable, null, null, null)
+    }
+
+    private data class Triple4<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
     private fun crearIconoPinPorGravedad(context: Context, gravedad: String): Drawable {
         val colorRes = when (gravedad.lowercase(Locale.ROOT)) {
