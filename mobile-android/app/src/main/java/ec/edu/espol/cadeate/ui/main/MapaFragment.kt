@@ -62,6 +62,10 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
     private var todosLosReportesConPoint = emptyList<Pair<Reporte, GeoPoint>>()
 
     private var camaraInicializada = false
+    private var guardadoLatitud: Double? = null
+    private var guardadoLongitud: Double? = null
+    private var guardadoZoom: Double? = null
+    private var reporteSeleccionado: Reporte? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -92,6 +96,7 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
         btnVerDetalle = view.findViewById(R.id.btnVerDetalleMapa)
 
         mapView.setOnClickListener {
+            reporteSeleccionado = null
             layoutInfoPlaceholder.isVisible = true
             layoutInfoDetalle.isVisible = false
         }
@@ -282,10 +287,13 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
         todosLosGeoPoints = geoPoints
         todosLosReportesConPoint = reportesConPoints
 
-        mapView.post {
+        ejecutarAlTenerLayout {
             if (!camaraInicializada) {
-                recentarEnReportes()
+                aplicarPosicionCamara()
                 camaraInicializada = true
+            }
+            if (reporteSeleccionado != null) {
+                mostrarInformacionReporte(reporteSeleccionado!!)
             }
             actualizarIndicadoresStickyIndividuales()
             mapView.invalidate()
@@ -387,6 +395,7 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
     }
 
     private fun mostrarInformacionReporte(reporte: Reporte) {
+        reporteSeleccionado = reporte
         layoutInfoPlaceholder.isVisible = false
         layoutInfoDetalle.isVisible = true
 
@@ -526,6 +535,41 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
         return BitmapDrawable(context.resources, bitmap)
     }
 
+    private fun aplicarPosicionCamara() {
+        val lat = guardadoLatitud
+        val lon = guardadoLongitud
+        val zoom = guardadoZoom
+        if (lat != null && lon != null && zoom != null) {
+            mapView.controller.setZoom(zoom)
+            mapView.controller.setCenter(GeoPoint(lat, lon))
+        } else {
+            recentarEnReportes()
+        }
+    }
+
+    private fun ejecutarAlTenerLayout(accion: () -> Unit) {
+        if (!::mapView.isInitialized) return
+        if (mapView.width > 0 && mapView.height > 0) {
+            accion()
+        } else {
+            mapView.post {
+                if (mapView.width > 0 && mapView.height > 0) {
+                    accion()
+                } else {
+                    mapView.addOnLayoutChangeListener(object : View.OnLayoutChangeListener {
+                        override fun onLayoutChange(
+                            v: View?, left: Int, top: Int, right: Int, bottom: Int,
+                            oldLeft: Int, oldTop: Int, oldRight: Int, oldBottom: Int
+                        ) {
+                            mapView.removeOnLayoutChangeListener(this)
+                            accion()
+                        }
+                    })
+                }
+            }
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         mapView.onResume()
@@ -534,5 +578,21 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
     override fun onPause() {
         super.onPause()
         mapView.onPause()
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        if (camaraInicializada && ::mapView.isInitialized) {
+            val center = mapView.mapCenter
+            if (center != null && center.latitude != 0.0 && center.longitude != 0.0) {
+                guardadoLatitud = center.latitude
+                guardadoLongitud = center.longitude
+                guardadoZoom = mapView.zoomLevelDouble
+            }
+        }
+        camaraInicializada = false
+        if (::mapView.isInitialized) {
+            mapView.onDetach()
+        }
     }
 }

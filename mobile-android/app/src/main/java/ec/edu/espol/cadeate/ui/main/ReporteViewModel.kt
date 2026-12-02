@@ -58,11 +58,17 @@ class ReporteViewModel(
                 val recibidosPorUuid = recibidos.associateBy { it.uuid }
                 val localesPorUuid = locales.mapNotNull { it.uuid }.toSet()
                 val combinados = locales.map { local ->
-                    recibidosPorUuid[local.uuid]?.copy(
-                        id = local.id,
-                        nombreUsuario = local.nombreUsuario,
-                        telefonoUsuario = local.telefonoUsuario,
-                    ) ?: local
+                    val remoto = recibidosPorUuid[local.uuid]
+                    if (remoto != null) {
+                        remoto.copy(
+                            id = local.id,
+                            nombreUsuario = local.nombreUsuario,
+                            telefonoUsuario = local.telefonoUsuario,
+                            latitud = if (remoto.latitud != 0.0) remoto.latitud else local.latitud,
+                            longitud = if (remoto.longitud != 0.0) remoto.longitud else local.longitud,
+                            ubicacionTexto = if (remoto.latitud == 0.0 && local.latitud != 0.0) local.ubicacionTexto else remoto.ubicacionTexto
+                        )
+                    } else local
                 } + recibidos.filter { it.uuid !in localesPorUuid }
                 combinados.sortedByDescending { it.fechaRegistro }
             }.collect { lista ->
