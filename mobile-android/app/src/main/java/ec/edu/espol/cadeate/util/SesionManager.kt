@@ -15,7 +15,7 @@ class SesionManager(context: Context) {
             .putString(K_ID, usuario.id)
             .putString(K_NOMBRE, usuario.nombre)
             .putString(K_TELEFONO, usuario.telefono)
-            .remove(K_CODIGO)
+            .putString(K_CODIGO, usuario.codigoComuna)
             .putString(K_TOKEN, requireNotNull(usuario.token))
             .putString(K_ROL, usuario.rol.name)
             .apply()
@@ -30,7 +30,7 @@ class SesionManager(context: Context) {
             id = id,
             nombre = prefs.getString(K_NOMBRE, "").orEmpty(),
             telefono = prefs.getString(K_TELEFONO, "").orEmpty(),
-            codigoComuna = "",
+            codigoComuna = prefs.getString(K_CODIGO, "").orEmpty(),
             rol = rol,
             token = token
         )

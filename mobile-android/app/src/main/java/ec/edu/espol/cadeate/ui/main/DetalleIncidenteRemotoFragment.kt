@@ -1,3 +1,4 @@
+
 package ec.edu.espol.cadeate.ui.main
 
 import android.content.Intent
@@ -22,107 +23,297 @@ import kotlinx.coroutines.withContext
 import java.text.DateFormat
 import java.util.Date
 
-class DetalleIncidenteRemotoFragment : Fragment(R.layout.fragment_detalle_incidente_remoto) {
-    private val uuid get() = requireNotNull(requireArguments().getString(ARG_UUID))
+class DetalleIncidenteRemotoFragment :
+    Fragment(R.layout.fragment_detalle_incidente_remoto) {
+
+    private val uuid
+        get() = requireNotNull(requireArguments().getString(ARG_UUID))
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val main = requireActivity() as MainActivity
         val repositorio = IncidentesRepository(main.api)
+
         operarApi({ repositorio.detalle(uuid) }) { reporte ->
             mostrar(view, reporte, main.usuario.rol, repositorio)
-            if (reporte.tieneFoto) mostrarFoto(view, repositorio)
+
+            if (reporte.tieneFoto) {
+                mostrarFoto(view, repositorio)
+            }
         }
     }
 
-    private fun mostrar(view: View, reporte: Reporte, rol: Rol, repositorio: IncidentesRepository) {
-        val fecha = DateFormat.getDateTimeInstance().format(Date(reporte.fechaRegistro))
+    private fun mostrar(
+        view: View,
+        reporte: Reporte,
+        rol: Rol,
+        repositorio: IncidentesRepository
+    ) {
+        val fecha = DateFormat.getDateTimeInstance()
+            .format(Date(reporte.fechaRegistro))
+
         val ubicacion = reporte.ubicacionTexto.ifBlank {
             "%.5f, %.5f".format(reporte.latitud, reporte.longitud)
         }
+
         val resumen = getString(
             R.string.detalle_incidente_resumen,
-            reporte.tipoIncidente, reporte.estado, reporte.gravedad, fecha
+            reporte.tipoIncidente,
+            reporte.estado,
+            reporte.gravedad,
+            fecha
         )
+
         view.findViewById<TextView>(R.id.tvResumenIncidente).text = resumen
         view.findViewById<TextView>(R.id.tvUbicacionIncidente).text = ubicacion
+
         view.findViewById<TextView>(R.id.tvDescripcionIncidente).apply {
             text = reporte.descripcion
-            visibility = if (reporte.descripcion.isBlank()) View.GONE else View.VISIBLE
-        }
-        view.findViewById<TextView>(R.id.tvVulnerablesIncidente).setText(
-            if (reporte.personasVulnerables) R.string.incidente_afecta_vulnerables
-            else R.string.incidente_sin_vulnerables
-        )
-        view.findViewById<Button>(R.id.btnCompartirIncidente).apply {
-            visibility = if (reporte.estado in listOf("Validado", "Atendido")) View.VISIBLE else View.GONE
-            setOnClickListener {
-                val envio = Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, resumen)
-                startActivity(Intent.createChooser(envio, getString(R.string.compartir_incidente)))
+            visibility = if (reporte.descripcion.isBlank()) {
+                View.GONE
+            } else {
+                View.VISIBLE
             }
         }
+
+        view.findViewById<TextView>(R.id.tvGravedadIncidente).text =
+            reporte.gravedad
+
+        view.findViewById<TextView>(R.id.tvPrioridadIncidente).text =
+            reporte.prioridad
+
+        view.findViewById<TextView>(R.id.tvVulnerablesIncidente).setText(
+            if (reporte.personasVulnerables) {
+                R.string.incidente_afecta_vulnerables
+            } else {
+                R.string.incidente_sin_vulnerables
+            }
+        )
+
+        // Compartir: solamente Ciudadano y Comité.
+        view.findViewById<Button>(R.id.btnCompartirIncidente).apply {
+            val puedeCompartir =
+                rol in listOf(Rol.CIUDADANO, Rol.COMITE) &&
+                        reporte.estado == "Validado"
+
+            visibility = if (puedeCompartir) View.VISIBLE else View.GONE
+
+            setOnClickListener {
+                val texto = """
+                    Reporte de incidente: ${reporte.tipoIncidente}
+                    Estado: ${reporte.estado}
+                    Gravedad: ${reporte.gravedad}
+                    Prioridad: ${reporte.prioridad}
+                    Ubicación: $ubicacion
+                    Descripción: ${reporte.descripcion}
+                """.trimIndent()
+
+                val envio = Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, texto)
+
+                startActivity(
+                    Intent.createChooser(
+                        envio,
+                        getString(R.string.compartir_incidente)
+                    )
+                )
+            }
+        }
+
+        // Gestionar: solamente Comité.
         view.findViewById<Button>(R.id.btnModerarIncidente).apply {
-            visibility = if (rol == Rol.COMITE && reporte.estado in listOf("Pendiente", "Validado")) {
-                View.VISIBLE
-            } else View.GONE
-            setOnClickListener { dialogoModeracion(view, reporte, rol, repositorio) }
+            val puedeGestionar =
+                rol == Rol.COMITE &&
+                        reporte.estado in listOf("Pendiente", "Validado")
+
+            visibility = if (puedeGestionar) View.VISIBLE else View.GONE
+
+            setOnClickListener {
+                dialogoModeracion(view, reporte, rol, repositorio)
+            }
         }
     }
 
-    private fun mostrarFoto(view: View, repositorio: IncidentesRepository) {
+    private fun mostrarFoto(
+        view: View,
+        repositorio: IncidentesRepository
+    ) {
         operarApi({
             val datos = repositorio.foto(uuid)
+
             withContext(Dispatchers.Default) {
-                val opciones = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(datos, 0, datos.size, opciones)
-                opciones.inSampleSize = maxOf(1, maxOf(opciones.outWidth, opciones.outHeight) / 1000)
+                val opciones = BitmapFactory.Options().apply {
+                    inJustDecodeBounds = true
+                }
+
+                BitmapFactory.decodeByteArray(
+                    datos, 0, datos.size, opciones
+                )
+
+                opciones.inSampleSize = maxOf(
+                    1,
+                    maxOf(opciones.outWidth, opciones.outHeight) / 1000
+                )
+
                 opciones.inJustDecodeBounds = false
-                BitmapFactory.decodeByteArray(datos, 0, datos.size, opciones)
+
+                BitmapFactory.decodeByteArray(
+                    datos, 0, datos.size, opciones
+                )
             }
         }) { foto ->
-            if (foto != null) view.findViewById<ImageView>(R.id.ivEvidenciaIncidente).apply {
-                setImageBitmap(foto)
-                visibility = View.VISIBLE
+            if (foto != null) {
+                view.findViewById<ImageView>(
+                    R.id.ivEvidenciaIncidente
+                ).apply {
+                    setImageBitmap(foto)
+                    visibility = View.VISIBLE
+                }
             }
         }
     }
 
+
+
     private fun dialogoModeracion(
-        view: View, reporte: Reporte, rol: Rol, repositorio: IncidentesRepository
+        view: View,
+        reporte: Reporte,
+        rol: Rol,
+        repositorio: IncidentesRepository
     ) {
-        val estados = if (reporte.estado == "Pendiente") {
-            listOf(null, "validado", "rechazado")
-        } else listOf(null, "atendido")
-        val etiquetas = if (reporte.estado == "Pendiente") {
-            listOf("Conservar estado", "Validar", "Rechazar")
-        } else listOf("Conservar estado", "Marcar como atendido")
         val niveles = listOf("Bajo", "Medio", "Alto")
-        val panel = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        val estado = Spinner(requireContext()).apply {
-            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, etiquetas)
+        val prioridades = listOf("Baja", "Media", "Alta", "Crítica")
+
+        val panel = LinearLayout(requireContext()).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(40, 16, 40, 8)
         }
-        val gravedad = Spinner(requireContext()).apply {
-            adapter = ArrayAdapter(requireContext(), android.R.layout.simple_spinner_dropdown_item, niveles)
-            setSelection(niveles.indexOf(reporte.gravedad).coerceAtLeast(0))
+
+        fun agregarCampo(
+            titulo: String,
+            opciones: List<String>,
+            seleccionado: Int = 0
+        ): Spinner {
+            val etiqueta = TextView(requireContext()).apply {
+                text = titulo
+                textSize = 16f
+                setPadding(0, 12, 0, 6)
+            }
+
+            val spinner = Spinner(requireContext()).apply {
+                adapter = ArrayAdapter(
+                    requireContext(),
+                    android.R.layout.simple_spinner_dropdown_item,
+                    opciones
+                )
+                setSelection(seleccionado.coerceAtLeast(0))
+            }
+
+            panel.addView(etiqueta)
+            panel.addView(spinner)
+
+            return spinner
         }
-        panel.addView(estado)
-        panel.addView(gravedad)
-        AlertDialog.Builder(requireContext())
-            .setTitle(R.string.moderar_incidente)
+
+        // Solo los reportes pendientes necesitan una decisión.
+        val decisiones = listOf<String?>(
+            null,
+            "validado",
+            "rechazado"
+        )
+
+        val decisionSpinner = if (reporte.estado == "Pendiente") {
+            agregarCampo(
+                "Decisión del Comité",
+                listOf(
+                    "Selecciona una decisión",
+                    "Validar",
+                    "Rechazar"
+                )
+            )
+        } else {
+            null
+        }
+
+        val gravedad = agregarCampo(
+            "Gravedad",
+            niveles,
+            niveles.indexOf(reporte.gravedad)
+        )
+
+        val prioridad = agregarCampo(
+            "Prioridad",
+            prioridades,
+            prioridades.indexOf(reporte.prioridad)
+        )
+
+        val dialogo = AlertDialog.Builder(requireContext())
+            .setTitle(
+                if (reporte.estado == "Pendiente") {
+                    "Revisar incidente"
+                } else {
+                    "Actualizar incidente"
+                }
+            )
             .setView(panel)
             .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(android.R.string.ok) { _, _ ->
-                operarApi({
-                    repositorio.moderar(uuid, estados[estado.selectedItemPosition], niveles[gravedad.selectedItemPosition])
-                }) { actualizado -> mostrar(view, actualizado, rol, repositorio) }
-            }.show()
+            .setPositiveButton("Guardar cambios", null)
+            .create()
+
+        dialogo.setOnShowListener {
+            dialogo.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+
+                    val decision = decisionSpinner?.let {
+                        decisiones[it.selectedItemPosition]
+                    }
+
+                    // No permitir guardar si no se eligió Validar o Rechazar.
+                    if (reporte.estado == "Pendiente" && decision == null) {
+                        android.widget.Toast.makeText(
+                            requireContext(),
+                            "Selecciona Validar o Rechazar",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+
+                        return@setOnClickListener
+                    }
+
+                    val nuevaGravedad =
+                        niveles[gravedad.selectedItemPosition]
+
+                    val nuevaPrioridad =
+                        prioridades[prioridad.selectedItemPosition]
+
+                    operarApi({
+                        repositorio.moderar(
+                            uuid,
+                            decision,
+                            nuevaGravedad
+                        )
+                    }) { actualizado ->
+
+                        val resultado = actualizado.copy(
+                            prioridad = nuevaPrioridad
+                        )
+
+                        mostrar(view, resultado, rol, repositorio)
+                        dialogo.dismiss()
+                    }
+                }
+        }
+
+        dialogo.show()
     }
+
+
 
     companion object {
         private const val ARG_UUID = "uuid"
 
-        fun nueva(uuid: String) = DetalleIncidenteRemotoFragment().apply {
-            arguments = bundleOf(ARG_UUID to uuid)
-        }
+        fun nueva(uuid: String) =
+            DetalleIncidenteRemotoFragment().apply {
+                arguments = bundleOf(ARG_UUID to uuid)
+            }
     }
 }

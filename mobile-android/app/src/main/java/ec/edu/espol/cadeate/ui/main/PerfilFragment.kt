@@ -36,15 +36,6 @@ class PerfilFragment : Fragment(R.layout.fragment_perfil) {
         agregarDato(R.drawable.ic_phone, R.string.perfil_telefono, usuario.telefono)
         agregarDato(R.drawable.ic_check_circle, R.string.perfil_rol, usuario.rol.etiqueta)
 
-        if (usuario.rol != Rol.CIUDADANO) {
-            for (titulo in listOf(R.string.accion_registrar, R.string.accion_mis_reportes)) {
-                binding.contenedorDatos.addView(Button(requireContext()).apply {
-                    setText(titulo)
-                    setOnClickListener { main.navegarA(Destino.Pantalla(titulo)) }
-                })
-            }
-        }
-
         binding.btnCerrarSesion.setOnClickListener {
             SesionManager(requireContext()).cerrar()
             startActivity(
