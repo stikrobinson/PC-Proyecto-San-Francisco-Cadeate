@@ -18,6 +18,8 @@ require(apiUri.scheme == "https" || (
     apiUri.scheme == "http" && apiUri.host in listOf("10.0.2.2", "127.0.0.1", "localhost")
 )) { "Usa HTTPS o la dirección local del emulador para API_BASE_URL" }
 
+val mapsApiKey = (localProperties.getProperty("MAPS_API_KEY") ?: "").trim()
+
 android {
     namespace = "ec.edu.espol.cadeate"
     compileSdk {
@@ -35,6 +37,7 @@ android {
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
+        manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 
     buildTypes {
@@ -58,6 +61,8 @@ android {
 }
 
 dependencies {
+    implementation("org.osmdroid:osmdroid-android:6.1.18")
+    implementation("com.google.android.gms:play-services-maps:19.0.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation(platform(libs.androidx.compose.bom))

@@ -33,6 +33,7 @@ class ReporteViewModel(
     val cantidadReportes: LiveData<Int> = _cantidadReportes
 
     private val propiosRemotos = MutableStateFlow(emptyList<Reporte>())
+    private val mapaCoordenadasConocidas = java.util.concurrent.ConcurrentHashMap<String, Pair<Double, Double>>()
 
     init {
         observarReportes()
@@ -55,14 +56,30 @@ class ReporteViewModel(
     private fun observarReportes() {
         viewModelScope.launch {
             combine(repository.obtenerReportes(usuarioId), propiosRemotos) { locales, recibidos ->
+                locales.forEach { l ->
+                    if (l.uuid != null && l.latitud != 0.0 && l.longitud != 0.0) {
+                        mapaCoordenadasConocidas[l.uuid] = Pair(l.latitud, l.longitud)
+                    }
+                }
+                recibidos.forEach { r ->
+                    if (r.uuid != null && r.latitud != 0.0 && r.longitud != 0.0) {
+                        mapaCoordenadasConocidas[r.uuid] = Pair(r.latitud, r.longitud)
+                    }
+                }
                 val recibidosPorUuid = recibidos.associateBy { it.uuid }
                 val localesPorUuid = locales.mapNotNull { it.uuid }.toSet()
                 val combinados = locales.map { local ->
-                    recibidosPorUuid[local.uuid]?.copy(
-                        id = local.id,
-                        nombreUsuario = local.nombreUsuario,
-                        telefonoUsuario = local.telefonoUsuario,
-                    ) ?: local
+                    val remoto = recibidosPorUuid[local.uuid]
+                    if (remoto != null) {
+                        remoto.copy(
+                            id = local.id,
+                            nombreUsuario = local.nombreUsuario,
+                            telefonoUsuario = local.telefonoUsuario,
+                            latitud = if (remoto.latitud != 0.0) remoto.latitud else local.latitud,
+                            longitud = if (remoto.longitud != 0.0) remoto.longitud else local.longitud,
+                            ubicacionTexto = if (remoto.latitud == 0.0 && local.latitud != 0.0) local.ubicacionTexto else remoto.ubicacionTexto
+                        )
+                    } else local
                 } + recibidos.filter { it.uuid !in localesPorUuid }
                 combinados.sortedByDescending { it.fechaRegistro }
             }.collect { lista ->
@@ -74,16 +91,41 @@ class ReporteViewModel(
 
     fun actualizarPropios() {
         viewModelScope.launch {
-            resultadoApi { remotos.propios(usuarioId) }.onSuccess {
-                propiosRemotos.value = it
+            resultadoApi { remotos.propios(usuarioId) }.onSuccess { lista ->
+                lista.forEach { r ->
+                    if (r.uuid != null && r.latitud != 0.0 && r.longitud != 0.0) {
+                        mapaCoordenadasConocidas[r.uuid] = Pair(r.latitud, r.longitud)
+                    }
+                }
+                propiosRemotos.value = lista
+                lista.forEach { r ->
+                    r.uuid?.let { repository.actualizarEstadoLocal(it, r.estado) }
+                }
             }
         }
     }
 
     fun observarReportesComunitarios() {
         viewModelScope.launch {
-            resultadoApi { remotos.comunitarios() }.onSuccess {
-                _reportesComunitarios.value = it
+            resultadoApi { remotos.comunitarios() }.onSuccess { lista ->
+                val comunitariosEnriquecidos = lista.map { reporte ->
+                    val uuid = reporte.uuid
+                    if (uuid != null && (reporte.latitud == 0.0 || reporte.longitud == 0.0)) {
+                        val conocida = mapaCoordenadasConocidas[uuid]
+                        if (conocida != null) {
+                            reporte.copy(latitud = conocida.first, longitud = conocida.second)
+                        } else reporte
+                    } else {
+                        if (uuid != null) {
+                            mapaCoordenadasConocidas[uuid] = Pair(reporte.latitud, reporte.longitud)
+                        }
+                        reporte
+                    }
+                }
+                _reportesComunitarios.value = comunitariosEnriquecidos
+                lista.forEach { r ->
+                    r.uuid?.let { repository.actualizarEstadoLocal(it, r.estado) }
+                }
             }
         }
     }
