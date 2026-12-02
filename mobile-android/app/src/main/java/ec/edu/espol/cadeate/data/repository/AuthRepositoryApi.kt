@@ -17,7 +17,10 @@ class AuthRepositoryApi : AuthRepository {
         val datos = JSONObject().put("telefono", telefono).put("codigo_comuna", codigoComuna)
         if (password.isNotEmpty()) datos.put("password", password)
         val token = CadeateApi().objeto("auth/login/", "POST", datos).getString("token")
-        CadeateApi(token).objeto("auth/perfil/").aUsuario().copy(token = token)
+        CadeateApi(token).objeto("auth/perfil/").aUsuario().copy(
+            codigoComuna = codigoComuna,
+            token = token
+        )
     }
 
     override suspend fun registrar(
