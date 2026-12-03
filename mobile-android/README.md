@@ -11,7 +11,7 @@ Aplicación **Android nativa en Kotlin** de la Plataforma Cadeate, con **arquite
 4. [Prerrequisitos](#4-prerrequisitos)
 5. [Guía paso a paso del entorno local](#5-guía-paso-a-paso-del-entorno-local)
 6. [Pruebas y verificación manual](#6-pruebas-y-verificación-manual)
-7. [Integración continua y publicación](#7-integración-continua-y-publicación)
+7. [Integración continua](#7-integración-continua)
 
 
 ---
@@ -119,7 +119,7 @@ Se recomienda reducir el tamaño de las fotos antes de enviarlas y evitar petici
 
 ## 3. Estructura del módulo
 
-Estructura propuesta (el nombre de paquete es provisional; los archivos fuente son `.kt`):
+Estructura actual del módulo:
 
 ```text
 mobile-android/
@@ -128,25 +128,38 @@ mobile-android/
 │   └── src/
 │       ├── main/
 │       │   ├── AndroidManifest.xml
+│       │   ├── keepRules/
 │       │   ├── java/ec/edu/espol/cadeate/
-│       │   │   ├── ui/              # Capa de presentación: pantallas y ViewModels
-│       │   │   ├── domain/          # Capa de dominio
-│       │   │   │   ├── model/       # Incidente, Usuario, CategoriaIncidente, ...
-│       │   │   │   └── usecase/     # Registrar, sincronizar, compartir, ...
-│       │   │   ├── data/            # Capa de datos
-│       │   │   │   ├── local/       # Room: Database, Dao, Entity
-│       │   │   │   ├── remote/      # Cliente HTTP y objetos de transferencia (JSON)
-│       │   │   │   ├── repository/  # Implementaciones de repositorio
-│       │   │   │   └── sync/        # Módulo de sincronización
-│       │   │   └── util/            # Permisos, formato de mensajes, etc.
-│       │   └── res/                 # Layouts, strings, imágenes
+│       │   │   ├── data/
+│       │   │   │   ├── local/       # ReporteDao, ReporteDatabase y ReporteEntity
+│       │   │   │   ├── remote/      # CadeateApi
+│       │   │   │   └── repository/  # Repositorios y sincronización
+│       │   │   ├── domain/
+│       │   │   │   ├── model/
+│       │   │   │   ├── repository/
+│       │   │   │   └── usecase/
+│       │   │   ├── ui/              # Activities, Fragments, ViewModels y tema
+│       │   │   │   ├── auth/
+│       │   │   │   ├── bienvenida/
+│       │   │   │   ├── main/
+│       │   │   │   └── theme/
+│       │   │   └── util/
+│       │   └── res/                 # Layouts XML, drawables, menús y valores
 │       ├── debug/
-│       │   └── res/xml/network_security_config.xml   # HTTP solo en debug
-│       ├── test/                    # Pruebas unitarias
-│       └── androidTest/             # Pruebas instrumentadas (incluye Room)
-├── schemas/                         # Esquemas de Room exportados (se versionan)
-├── local.properties                 # NO se versiona (URL de la API local)
+│       │   ├── AndroidManifest.xml
+│       │   └── res/xml/network_security_debug.xml
+│       ├── test/                    # ExampleUnitTest.kt
+│       └── androidTest/             # ExampleInstrumentedTest.kt
+├── gradle/
+│   ├── gradle-daemon-jvm.properties
+│   ├── libs.versions.toml
+│   └── wrapper/
+│       ├── gradle-wrapper.jar
+│       └── gradle-wrapper.properties
 ├── build.gradle.kts
+├── gradle.properties
+├── gradlew
+├── gradlew.bat
 ├── settings.gradle.kts
 └── README.md
 ```
@@ -246,32 +259,22 @@ Lo que conviene cubrir con pruebas:
 
 ## 7. Integración continua y publicación
 
-El workflow [`frontend-ci.yml`](../.github/workflows/frontend-ci.yml) se ejecuta en GitHub Actions. La vista general de los workflows y las reglas de versionado están en el [README raíz, sección 7](../README.md#7-integración-continua-cicd-y-versionado).
+El workflow [`frontend-ci.yml`](../.github/workflows/frontend-ci.yml) se ejecuta en GitHub Actions. La vista general de los workflows está en el [README raíz, sección 7](../README.md#7-integración-continua-cicd).
 
 ### 7.1 Qué ejecuta
 
 | Job | Cuándo corre | Qué hace |
 |-----|--------------|----------|
-| `Android: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `mobile-android/` y tags `android-v*` | Instala JDK 17, genera `local.properties`, ejecuta `testDebugUnitTest` y `lintDebug`. Sube el reporte de pruebas (7 días). |
-| `Android: AAB sin firmar` | Push a `main` y tags (**no** en PR), si el job anterior pasó | Ejecuta `bundleRelease` y sube `app-release.aab` como artefacto (30 días), llamado `release-v<versionName>-build<versionCode>`. |
-| `GitHub Release (Android)` | Solo tags `android-vX.Y.Z` | Crea el GitHub Release con notas automáticas, a partir de los PR fusionados desde el tag Android anterior. |
+| `Android: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `mobile-android/` y ejecución manual | Instala JDK 17, genera `local.properties`, ejecuta `testDebugUnitTest` y `lintDebug`. Sube el reporte de pruebas (7 días). |
+| `Android: Build AAB` y publicación | Push a `main` que toque `mobile-android/` o el workflow; ejecución manual | Solo después de que pasen tests y lint, genera el AAB y lo guarda como artefacto. En pushes a `main`, lo adjunta además a un GitHub Release. |
 
-Los artefactos se descargan desde la pestaña *Actions* de GitHub, en la ejecución correspondiente, sección *Artifacts*.
+El Release se crea automáticamente por cada push válido a `main`, con una etiqueta generada `android-build-<n.º de ejecución>` y el AAB adjunto. Esa etiqueta identifica la ejecución, no es una versión SemVer. Una ejecución manual genera el artefacto de Actions, pero no crea un Release.
 
 ### 7.2 Versión de la app
 
-- **`versionName`:** el tag sin prefijo (`android-v1.2.0` produce `1.2.0`). Fuera de un tag es `1.0.0-dev.<n.º de ejecución>`.
-- **`versionCode`:** el total de commits del historial. Siempre crece, y Google Play exige que cada AAB tenga un `versionCode` mayor que el anterior. Por eso no se reescribe el historial de `main`.
-- El workflow las pasa a Gradle como `-PappVersionName` y `-PappVersionCode`. **`app/build.gradle.kts` debe leerlas**; si no, el AAB sale con la versión por defecto:
-
-  ```kotlin
-  android {
-      defaultConfig {
-          versionCode = (project.findProperty("appVersionCode") as String?)?.toIntOrNull() ?: 1
-          versionName = (project.findProperty("appVersionName") as String?) ?: "1.0.0-local"
-      }
-  }
-  ```
+- **`versionName`:** el workflow asigna `1.0.0-dev.<n.º de ejecución>`.
+- **`versionCode`:** el workflow calcula el total de commits del historial incluido en el build. Google Play exige que cada AAB tenga un `versionCode` mayor que el anterior.
+- El workflow pasa ambas propiedades a Gradle y también los valores `android.injected.version.name` y `android.injected.version.code` para la compilación: `-PappVersionName`, `-PappVersionCode`, `-Pandroid.injected.version.name` y `-Pandroid.injected.version.code`.
 
 ### 7.3 `API_BASE_URL` en el CI
 
@@ -287,6 +290,6 @@ Los artefactos se descargan desde la pestaña *Actions* de GitHub, en la ejecuci
 
 ### 7.5 Lo que el CI no cubre todavía
 
-- **Firma del AAB.** El archivo sale sin firmar y no se puede subir a Play Store. Cuando se defina la firma, el keystore y sus contraseñas van como *secrets* de GitHub, **nunca** en el repositorio. Perder el keystore impide actualizar la app publicada.
+- **Firma del AAB y publicación en Play Store.** El archivo se adjunta al GitHub Release, pero sale sin firmar y no se puede subir a Play Store. Cuando se defina la firma, el keystore y sus contraseñas van como *secrets* de GitHub, **nunca** en el repositorio. Perder el keystore impide actualizar la app publicada.
 - **Pruebas instrumentadas** (`connectedAndroidTest`): necesitan emulador y no corren en el CI. Se ejecutan en local antes de abrir un PR que toque Room.
 - **Publicación en Play Store.**
