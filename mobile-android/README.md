@@ -265,10 +265,10 @@ El workflow [`frontend-ci.yml`](../.github/workflows/frontend-ci.yml) se ejecuta
 
 | Job | Cuándo corre | Qué hace |
 |-----|--------------|----------|
-| `Android: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `mobile-android/` y ejecución manual | Instala JDK 17, genera `local.properties`, ejecuta `testDebugUnitTest` y `lintDebug`. Sube el reporte de pruebas (7 días). |
-| `Android: Build AAB` y publicación | Push a `main` que toque `mobile-android/` o el workflow; ejecución manual | Solo después de que pasen tests y lint, genera el AAB y lo guarda como artefacto. En pushes a `main`, lo adjunta además a un GitHub Release. |
+| `Android: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `mobile-android/` o los workflows Android; ejecución manual | Instala JDK 17, genera `local.properties`, ejecuta `testDebugUnitTest` y `lintDebug`. Sube el reporte de pruebas (7 días). |
+| `Android: Build AAB` y publicación | Tras un CI exitoso por push a `main`; ejecución manual | El workflow `frontend-publish.yml` compila el AAB y lo conserva como artefacto. Para pushes a `main`, lo adjunta además a un GitHub Release. |
 
-El Release se crea automáticamente por cada push válido a `main`, con una etiqueta generada `android-build-<n.º de ejecución>` y el AAB adjunto. Esa etiqueta identifica la ejecución, no es una versión SemVer. Una ejecución manual genera el artefacto de Actions, pero no crea un Release.
+Los PR muestran solo los jobs de verificación. Tras un push exitoso a `main`, `frontend-publish.yml` genera el AAB y crea un Release con la etiqueta automática `android-build-<n.º de ejecución>`. Esa etiqueta identifica la ejecución, no es una versión SemVer. Una ejecución manual de `frontend-publish.yml` genera el artefacto, pero no crea un Release.
 
 ### 7.2 Versión de la app
 

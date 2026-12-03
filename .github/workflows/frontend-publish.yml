@@ -1,0 +1,129 @@
+name: Android Publish
+
+on:
+  workflow_run:
+    workflows: ["Android CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  build_aab:
+    name: "Android: Build AAB"
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_branch == 'main'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: mobile-android
+    outputs:
+      version_name: ${{ steps.version.outputs.version_name }}
+      version_code: ${{ steps.version.outputs.version_code }}
+    steps:
+      - name: ⬇️ Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: ☕ Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 🐘 Setup Gradle (caché)
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: mobile-android
+
+      - name: 🔧 Configurar API_BASE_URL
+        env:
+          API_BASE_URL: ${{ vars.API_BASE_URL || 'https://api.invalid/api/' }}
+        run: echo "API_BASE_URL=${API_BASE_URL}" > local.properties
+
+      - name: 📁 Grant Execute Permission to gradlew
+        run: chmod +x ./gradlew
+
+      - name: 🔢 Determine Version Info
+        id: version
+        env:
+          RUN_NUMBER: ${{ github.event.workflow_run.run_number || github.run_number }}
+        run: |
+          VERSION_CODE=$(git rev-list --count HEAD)
+          VERSION_NAME="1.0.0-dev.${RUN_NUMBER}"
+
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "Compilando versión: $VERSION_NAME ($VERSION_CODE)"
+
+      - name: 📦 Build Android App Bundle
+        env:
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          ./gradlew :app:bundleRelease \
+            -PappVersionName="$VERSION_NAME" \
+            -PappVersionCode="$VERSION_CODE" \
+            -Pandroid.injected.version.name="$VERSION_NAME" \
+            -Pandroid.injected.version.code="$VERSION_CODE"
+
+      - name: ⬆️ Upload AAB as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ steps.version.outputs.version_name }}-build${{ steps.version.outputs.version_code }}
+          path: mobile-android/app/build/outputs/bundle/release/app-release.aab
+
+  publish_release:
+    name: "Android: Publish GitHub Release"
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    needs: build_aab
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: ⬇️ Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: ⬇️ Download AAB artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: android-${{ needs.build_aab.outputs.version_name }}-build${{ needs.build_aab.outputs.version_code }}
+          path: release-files
+
+      - name: 🚀 Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: android-build-${{ github.event.workflow_run.run_number }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          VERSION_NAME: ${{ needs.build_aab.outputs.version_name }}
+          AAB_PATH: release-files/app-release.aab
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$AAB_PATH" --clobber
+          else
+            gh release create "$TAG" "$AAB_PATH" \
+              --target "$TARGET_SHA" \
+              --title "Android ${VERSION_NAME}" \
+              --generate-notes
+          fi

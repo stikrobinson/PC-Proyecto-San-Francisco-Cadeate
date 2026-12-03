@@ -149,7 +149,8 @@ plataforma-cadeate/
 ├── .github/
 │   └── workflows/
 │       ├── backend-ci.yml # CI del backend: lint, tests con MySQL e imagen Docker
-│       ├── frontend-ci.yml # CI Android, AAB y GitHub Release
+│       ├── frontend-ci.yml # CI Android para PR y pushes
+│       ├── frontend-publish.yml # AAB y GitHub Release tras CI exitoso
 │       ├── security.yml   # Escaneo de secretos (Gitleaks)
 │       └── dependency-audit.yml # Auditoría de dependencias del backend
 ├── mobile-android/        # Frontend: app Android (Kotlin, arquitectura por capas, Room)
@@ -376,7 +377,8 @@ La integración continua usa **GitHub Actions**. Los workflows están en `.githu
 | Archivo | Se ejecuta cuando | Qué hace |
 |---------|-------------------|----------|
 | `backend-ci.yml` | Todo PR hacia `main`; push a `main` que toque `backend-api/`; ejecución manual | Ruff, `manage.py check`, verificación de migraciones y tests contra MySQL 8.4. Luego construye la imagen Docker; fuera de los PR la publica en GHCR. |
-| `frontend-ci.yml` | Todo PR hacia `main`; push a `main` que toque `mobile-android/` o el workflow; ejecución manual | Ejecuta tests y Android Lint. Tras pasar en `main`, compila el AAB, lo conserva como artefacto y lo adjunta a un GitHub Release. |
+| `frontend-ci.yml` | Todo PR hacia `main`; push a `main` que toque `mobile-android/` o workflows Android; ejecución manual | Ejecuta tests y Android Lint. No incluye jobs de compilación o Release en la ejecución del PR. |
+| `frontend-publish.yml` | Cuando `frontend-ci.yml` termina exitosamente por un push a `main`; ejecución manual | Compila el AAB y lo guarda como artefacto; tras un push a `main`, también lo adjunta a un GitHub Release. |
 | `security.yml` | Push y PR a `main` | Escaneo de secretos con Gitleaks. |
 | `dependency-audit.yml` | Cambios en requisitos del backend, cada lunes o ejecución manual | Auditoría de dependencias con `pip-audit`. |
 
