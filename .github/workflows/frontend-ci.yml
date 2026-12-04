@@ -5,10 +5,14 @@ on:
     branches: [ main ]
     paths:
       - 'mobile-android/**'
+      - '.github/workflows/frontend-ci.yml'
+      - '.github/workflows/frontend-publish.yml'
   push:
     branches: [ main ]
     paths:
       - 'mobile-android/**'
+      - '.github/workflows/frontend-ci.yml'
+      - '.github/workflows/frontend-publish.yml'
   workflow_dispatch:
 
 permissions:
@@ -16,7 +20,7 @@ permissions:
 
 # Cancela ejecuciones obsoletas de un PR, pero nunca las de main
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

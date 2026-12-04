@@ -2,7 +2,7 @@
 
 Todos los cambios relevantes de la Plataforma Cadeate se documentan en este archivo.
 
-El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
+El formato se basa en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 <!--
 GUÍA PARA ACTUALIZAR ESTE ARCHIVO
@@ -20,14 +20,13 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
   Los commits `docs`, `style`, `test`, `build`, `ci` y `chore` normalmente no se listan,
   salvo que afecten a quien usa o desarrolla el proyecto.
 - Los cambios que rompen compatibilidad (`!` o BREAKING CHANGE) se destacan con "**BREAKING:**".
-- Al publicar una versión, mueve el contenido de "[Sin publicar]" a una sección nueva
-  "[X.Y.Z] - AAAA-MM-DD" y deja "[Sin publicar]" vacío.
 -->
 
 ## [Sin publicar]
 
 ### Añadido
 
+- **mobile:** publicación del AAB como artefacto y asset de un GitHub Release tras pasar las verificaciones en `main`, con una etiqueta automática por ejecución.
 - **mobile:** inicia sesión y conecta las pantallas administrativas con la API. Los reportes con fotografía y GPS se sincronizan por UUID con WorkManager, y el Comité puede revisar sus pendientes (RF-01 a RF-05, RF-07 y CU-03).
 - **backend:** documentación del contrato REST y prueba integrada de los tres roles (05-027).
 - **backend:** bandeja opcional de cambios de estado de reportes propios (05-026, RN-28).
@@ -58,6 +57,8 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Cambiado
 
+- **backend:** la imagen Docker se publica en GHCR al pasar el CI en `main`, con etiquetas `latest` y `sha-<corto>`.
+- **docs:** los README de los módulos describen su estructura actual y el comportamiento vigente del CI.
 - **mobile:** el stack de la app cambia de Java, MVC y SQLite a **Kotlin, arquitectura por capas (presentación, dominio, datos) y Room**. Los métodos de dominio del diagrama de clases pasan a casos de uso.
 - **backend:** el stack de la API cambia de Spring Boot a **Django (con Django REST Framework) y MySQL**. Los cambios de esquema se gestionan con migraciones de Django.
 - **docs:** los README raíz, `mobile-android` y `backend-api` reflejan las nuevas tecnologías. Quedan pendientes de actualizar las secciones 5.2 a 5.4, el diagrama de clases y el diccionario de datos de la Ficha Técnica (por ejemplo, el UUID de `CHAR(36)` a `CHAR(32)` en Django).
@@ -68,11 +69,7 @@ GUÍA PARA ACTUALIZAR ESTE ARCHIVO
 
 ### Eliminado
 
+- **repo:** flujos de GitHub Release independientes activados por tags de versión; Android ahora crea su Release después de validar el CI y el backend publica su imagen en GHCR.
+- **backend:** scaffold Django duplicado en `backend-api/backend_api/`; el proyecto activo usa `config/`.
+
 ### Seguridad
-
-<!--
-Enlaces de comparación: se agregan cuando exista la URL del repositorio y la primera versión etiquetada.
-
-[Sin publicar]: https://github.com/<organización>/<repositorio>/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/<organización>/<repositorio>/releases/tag/v0.1.0
--->

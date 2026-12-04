@@ -14,7 +14,7 @@ Proyecto de **Vinculación con la Comunidad** de la Escuela Superior Politécnic
 4. [Prerrequisitos y entorno local](#4-prerrequisitos-y-entorno-local)
 5. [Convención de commits](#5-convención-de-commits-conventional-commits)
 6. [Flujo de trabajo y Pull Requests](#6-flujo-de-trabajo-github-flow-y-pull-requests)
-7. [Integración continua (CI/CD) y versionado](#7-integración-continua-cicd-y-versionado)
+7. [Integración continua (CI/CD)](#7-integración-continua-cicd)
 8. [Changelog](#8-changelog)
 
 ---
@@ -99,7 +99,7 @@ La aplicación **no reemplaza** a EVIN ni a las herramientas oficiales (DD-02): 
 | Base de datos central | MySQL | Usuarios, incidentes y contenido preventivo; `ubicacion` como `POINT`. |
 | IDE backend | VSCode| Desarrollo del servidor. |
 | Control de versiones | Git y GitHub | Código fuente y trabajo colaborativo. |
-| Integración continua | GitHub Actions | Verificaciones automáticas, imagen Docker del backend y compilación de la app (ver [sección 7](#7-integración-continua-cicd-y-versionado)). |
+| Integración continua | GitHub Actions | Verificaciones automáticas, imagen Docker del backend y compilación de la app (ver [sección 7](#7-integración-continua-cicd)). |
 | Contenedores | Docker + GHCR | Empaquetado y publicación de la imagen del backend. |
 
 ### Modelo de datos
@@ -130,7 +130,7 @@ Puntos a tener presentes:
 | **Ubicación** | Captura únicamente durante las funcionalidades que la requieran | El acceso GPS se activa exclusivamente al momento de registrar un incidente (sin rastreo o seguimiento permanente). |
 | **Permisos Android** | Solicitud únicamente de los permisos necesarios | Enfoque de permisos mínimos (cámara, ubicación, internet, notificaciones) explicados y solicitados solo al usarse la función. |
 | **Base de datos** | Acceso exclusivamente mediante el backend | La app móvil nunca se conecta directamente a MySQL; el servidor intermediario gestiona y valida las operaciones. |
-| **Credenciales técnicas** | Almacenamiento separado del código fuente | Claves de API, secretos de sesión y credenciales de BD se gestionan fuera del repositorio mediante variables de entorno. En el CI, un escaneo automático de secretos lo verifica en cada PR (ver [7.4](#74-seguridad-en-el-ci)). |
+| **Credenciales técnicas** | Almacenamiento separado del código fuente | Claves de API, secretos de sesión y credenciales de BD se gestionan fuera del repositorio mediante variables de entorno. En el CI, un escaneo automático de secretos lo verifica en cada PR (ver [7.3](#73-seguridad-en-el-ci)). |
 | **Sincronización** | UUID único, reintentos controlados y confirmación del servidor | Asignación de un UUID de 36 caracteres en la app para evitar duplicados técnicos durante los reintentos automáticos offline-to-online. |
 | **Privacidad** | Recopilación y exposición mínima de información | Recolección exclusiva de datos necesarios y ocultamiento de datos personales del denunciante al mostrar reportes comunitarios. |
 | **WhatsApp** | Compartición voluntaria sin acceso a credenciales externas | Se usa la app instalada vía Intent de Android tras confirmación explícita del usuario, sin almacenar ni pedir credenciales de WhatsApp. |
@@ -148,9 +148,11 @@ plataforma-cadeate/
 ├── CHANGELOG.md           # Historial de cambios del proyecto
 ├── .github/
 │   └── workflows/
-│       ├── backend-ci.yml # CI del backend: lint, tests con MySQL, imagen Docker, release
-│       ├── android-ci.yml # CI de la app: tests unitarios, lint, AAB, release
-│       └── security.yml   # Escaneo de secretos (Gitleaks) y auditoría de dependencias
+│       ├── backend-ci.yml # CI del backend: lint, tests con MySQL e imagen Docker
+│       ├── frontend-ci.yml # CI Android para PR y pushes
+│       ├── frontend-publish.yml # AAB y GitHub Release tras CI exitoso
+│       ├── security.yml   # Escaneo de secretos (Gitleaks)
+│       └── dependency-audit.yml # Auditoría de dependencias del backend
 ├── mobile-android/        # Frontend: app Android (Kotlin, arquitectura por capas, Room)
 │   └── README.md
 ├── backend-api/           # Backend: API REST (Django, MySQL)
@@ -203,7 +205,7 @@ cd PC-Proyecto-San-Francisco-Cadeate
 # 2. App móvil: sigue mobile-android/README.md
 ```
 
-**Regla sobre credenciales:** no se suben al repositorio credenciales de base de datos, claves de servicios externos, secretos de sesión ni credenciales administrativas. Se configuran con variables de entorno o equivalentes; el repositorio solo puede incluir archivos de ejemplo (por ejemplo `.env.example`) con valores ficticios. El CI revisa el historial completo en busca de secretos (ver [7.4](#74-seguridad-en-el-ci)).
+**Regla sobre credenciales:** no se suben al repositorio credenciales de base de datos, claves de servicios externos, secretos de sesión ni credenciales administrativas. Se configuran con variables de entorno o equivalentes; el repositorio solo puede incluir archivos de ejemplo (por ejemplo `.env.example`) con valores ficticios. El CI revisa el historial completo en busca de secretos (ver [7.3](#73-seguridad-en-el-ci)).
 
 ---
 
@@ -366,7 +368,7 @@ En *Settings → Branches → Branch protection rules* para `main`:
 
 ---
 
-## 7. Integración continua (CI/CD) y versionado
+## 7. Integración continua (CI/CD)
 
 La integración continua usa **GitHub Actions**. Los workflows están en `.github/workflows/`. El detalle de cada componente está en la última sección de su README ([`mobile-android`](mobile-android/README.md#7-integración-continua-y-publicación), [`backend-api`](backend-api/README.md#8-integración-continua-docker-y-publicación)).
 
@@ -374,11 +376,13 @@ La integración continua usa **GitHub Actions**. Los workflows están en `.githu
 
 | Archivo | Se ejecuta cuando | Qué hace |
 |---------|-------------------|----------|
-| `backend-ci.yml` | Todo PR hacia `main`; push a `main` que toque `backend-api/`; tags `backend-v*` | Ruff, `manage.py check`, verificación de migraciones y tests contra MySQL 8.4. Luego construye la imagen Docker; fuera de los PR la publica en GHCR. En tags crea el GitHub Release. |
-| `android-ci.yml` | Todo PR hacia `main`; push a `main` que toque `mobile-android/`; tags `android-v*` | Tests unitarios y Android Lint. En `main` y tags genera el AAB sin firmar como artefacto. En tags crea el GitHub Release. |
-| `security.yml` | Push y PR a `main`; además, cada lunes | Escaneo de secretos con Gitleaks y auditoría de dependencias del backend con `pip-audit`. |
+| `backend-ci.yml` | Todo PR hacia `main`; push a `main` que toque `backend-api/`; ejecución manual | Ruff, `manage.py check`, verificación de migraciones y tests contra MySQL 8.4. Luego construye la imagen Docker; fuera de los PR la publica en GHCR. |
+| `frontend-ci.yml` | Todo PR hacia `main`; push a `main` que toque `mobile-android/` o workflows Android; ejecución manual | Ejecuta tests y Android Lint. No incluye jobs de compilación o Release en la ejecución del PR. |
+| `frontend-publish.yml` | Cuando `frontend-ci.yml` termina exitosamente por un push a `main`; ejecución manual | Compila el AAB y lo guarda como artefacto; tras un push a `main`, también lo adjunta a un GitHub Release. |
+| `security.yml` | Push y PR a `main` | Escaneo de secretos con Gitleaks. |
+| `dependency-audit.yml` | Cambios en requisitos del backend, cada lunes o ejecución manual | Auditoría de dependencias con `pip-audit`. |
 
-Los workflows de PR no filtran por carpeta a propósito: así los checks obligatorios siempre se ejecutan y ningún PR queda esperando un check que nunca corre.
+Los workflows de backend y Android filtran por carpeta; el workflow de seguridad se ejecuta en todos los PR. Al configurar checks obligatorios, considera esos filtros porque un check omitido por rutas podría quedar pendiente.
 
 ### 7.2 Verificaciones obligatorias en Pull Requests
 
@@ -388,40 +392,14 @@ Estos son los nombres que aparecen en *Settings → Branches → Require status 
 |-------|----------|------------|
 | `Backend: Lint & Test` | `backend-ci.yml` | Estilo, configuración, migraciones al día y pruebas del backend. |
 | `Backend: Docker build` | `backend-ci.yml` | Que la imagen Docker compile (en PR no se publica). |
-| `Android: Lint & Test` | `android-ci.yml` | Pruebas unitarias y Android Lint. |
+| `Android: Lint & Test` | `frontend-ci.yml` | Pruebas unitarias y Android Lint. |
 | `Escaneo de secretos (Gitleaks)` | `security.yml` | Que no haya credenciales en el historial. |
 
 La `Auditoría de dependencias (backend)` informa, pero no es obligatoria: puede fallar por una vulnerabilidad nueva publicada sin relación con el PR. Si falla, el equipo decide cuándo actualizar la dependencia.
 
 Un PR con un check en rojo no se fusiona. Si falla por algo ajeno al cambio, se corrige en otro PR y luego se actualiza la rama.
 
-### 7.3 Versionado y publicación
-
-Cada componente se versiona de forma independiente con [versionado semántico](https://semver.org/lang/es/), usando tags con prefijo:
-
-| Componente | Tag | Resultado |
-|------------|-----|-----------|
-| Backend | `backend-v1.2.0` | Imagen `ghcr.io/<propietario>/<repositorio>:1.2.0` (más `latest` y `sha-<corto>`) y GitHub Release «Backend 1.2.0». |
-| Android | `android-v1.2.0` | AAB como artefacto del workflow (30 días), con `versionName` `1.2.0`, y GitHub Release «Android 1.2.0». |
-
-Para publicar una versión, después de fusionar los cambios en `main`:
-
-```bash
-git checkout main
-git pull origin main
-git tag backend-v1.2.0            # o android-v1.2.0
-git push origin backend-v1.2.0
-```
-
-Reglas:
-
-- El tag se crea **siempre sobre `main`**, nunca sobre una rama de trabajo.
-- Un tag con guion (`android-v1.3.0-beta.1`) se publica como **pre-release**.
-- Las notas del release se generan solas a partir de los PR fusionados desde el tag anterior **del mismo componente**. Por eso importa que el título de cada PR siga Conventional Commits (sección 6.3).
-- **Un tag publicado no se mueve ni se reutiliza.** Si una versión salió mal, se corrige con otro PR y se publica un tag nuevo.
-- En Android, el `versionCode` es el total de commits de `main`; por eso no se reescribe su historial.
-
-### 7.4 Seguridad en el CI
+### 7.3 Seguridad en el CI
 
 - **Gitleaks** revisa el historial completo en cada push y PR. Si detecta una credencial real, **hay que rotarla de inmediato** (cambiarla en el servicio que la emitió): borrarla del código no basta, porque sigue en el historial de Git. Después se avisa al equipo.
 - Un falso positivo (por ejemplo, un valor de ejemplo) se declara en un archivo `.gitleaks.toml` con una lista de excepciones, que debe pasar por revisión de PR.
@@ -429,7 +407,7 @@ Reglas:
 - Se recomienda activar *Secret scanning* y *Push protection* en *Settings → Code security*, que bloquean el push antes de que el secreto llegue al repositorio. En repositorios privados puede requerir GitHub Advanced Security.
 - Los workflows no necesitan *secrets* propios: usan solo el `GITHUB_TOKEN` automático, con los permisos mínimos que cada job declara.
 
-### 7.5 Configuración requerida en GitHub
+### 7.4 Configuración requerida en GitHub
 
 Lista de verificación para quien administra el repositorio:
 
@@ -439,27 +417,24 @@ Lista de verificación para quien administra el repositorio:
 - [ ] *Settings → Actions → General → Workflow permissions*: si el repositorio está en una organización, comprobar que no restrinja los permisos que los workflows declaran (`packages: write` y `contents: write`).
 - [ ] *Packages*: tras la primera publicación, revisar la visibilidad del paquete de la imagen del backend (nace privado).
 
-### 7.6 Lo que todavía no cubre el CI
+### 7.5 Lo que todavía no cubre el CI
 
-- **Firma del AAB y publicación en Play Store.** El AAB sale sin firmar.
+- **Firma del AAB y publicación en Play Store.** El AAB se adjunta al GitHub Release, pero sale sin firmar y no se publica en Play Store.
 - **Despliegue automático del backend.** Hoy solo se construye y publica la imagen.
 - **Pruebas instrumentadas de Android**, que requieren emulador.
-- **`CHANGELOG.md`:** se actualiza a mano (sección 8). Los GitHub Releases traen solo la lista automática de PR.
+- **`CHANGELOG.md`:** se actualiza a mano (sección 8).
 
 ---
 
 ## 8. Changelog
 
-El historial de cambios vive en [`CHANGELOG.md`](CHANGELOG.md) en la raíz, con formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y versionado semántico. Como cada componente tiene su propia versión (ver [7.3](#73-versionado-y-publicación)), **cada versión indica el componente en su encabezado** (`mobile` o `backend`) y usa el mismo número que el tag.
-
-El `CHANGELOG.md` y los GitHub Releases cumplen funciones distintas: el release trae la lista automática de PR de esa versión; el changelog es el resumen redactado para personas, que se actualiza en el PR que introduce el cambio (paso 8 de la [sección 6.3](#63-proceso-paso-a-paso)).
+El historial de cambios vive en [`CHANGELOG.md`](CHANGELOG.md) en la raíz, con formato [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/). Cada entrada identifica el componente afectado (`mobile`, `backend`, `docs` o `repo`) y se actualiza en el PR que introduce el cambio (paso 8 de la [sección 6.3](#63-proceso-paso-a-paso)).
 
 ```markdown
 # Changelog
 
 Todos los cambios relevantes de este proyecto se documentan en este archivo.
-Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/)
-y versionado según [SemVer](https://semver.org/lang/es/).
+Formato basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ## [Sin publicar]
 

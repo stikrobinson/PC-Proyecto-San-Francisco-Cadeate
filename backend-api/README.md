@@ -380,33 +380,58 @@ Con `INCIDENTE_NOTIFICACIONES=true`, `GET /api/incidentes/notificaciones/` devue
 
 ## 3. Estructura del módulo
 
-Estructura propuesta (los nombres son provisionales):
+Estructura actual del backend:
 
 ```text
 backend-api/
-├── manage.py
+├── .dockerignore
+├── .env.example                      # Variables de entorno de ejemplo
+├── Dockerfile
+├── manage.py                         # Usa config.settings
 ├── requirements.txt
-├── .env.example                      # Variables de ejemplo, sin valores reales
-├── config/                           # Proyecto Django
-│   ├── settings.py                   # Lee la configuración desde variables de entorno
+├── ruff.toml
+├── config/                           # Configuración activa de Django
+│   ├── asgi.py
+│   ├── settings.py                   # Configuración mediante variables de entorno
 │   ├── urls.py
 │   └── wsgi.py
 ├── apps/
-│   ├── usuarios/                     # Usuario personalizado, roles, registro e identificación
+│   ├── test_integracion.py
+│   ├── usuarios/                     # Autenticación, cuentas, roles y administración
+│   │   ├── migrations/
+│   │   ├── admin.py
+│   │   ├── admin_urls.py
+│   │   ├── administracion.py
+│   │   ├── authentication.py
 │   │   ├── models.py
+│   │   ├── permissions.py
 │   │   ├── serializers.py
+│   │   ├── urls.py
 │   │   ├── views.py
-│   │   ├── permissions.py            # EsComite, EsAdministrador, ...
+│   │   └── test_*.py, tests.py
+│   ├── incidentes/                   # Reportes, categorías y moderación
+│   │   ├── migrations/
+│   │   ├── admin_categorias.py
+│   │   ├── fields.py
+│   │   ├── fotos.py
+│   │   ├── models.py
+│   │   ├── permissions.py
+│   │   ├── serializers.py
 │   │   ├── services.py
 │   │   ├── urls.py
-│   │   └── tests/
-│   ├── incidentes/                   # Incidentes, categorías, sincronización, validación
-│   │   └── (models, serializers, views, services, urls, tests)
-│   └── contenido/                    # Contenido preventivo
-│       └── (models, serializers, views, services, urls, tests)
-├── media/                            # Fotografías subidas (NO se versiona)
+│   │   ├── views.py
+│   │   └── test_*.py, tests.py
+│   └── contenido/                    # Publicaciones preventivas
+│       ├── migrations/
+│       ├── models.py
+│       ├── serializers.py
+│       ├── urls.py
+│       ├── views.py
+│       └── tests.py
 └── README.md
 ```
+
+El comando de gestión del proyecto es `backend-api/manage.py`, que carga `config.settings`. Las carpetas `media/` y los archivos `.env` se crean/configuran localmente o en despliegue; no son parte del código fuente.
 
 ---
 
@@ -569,15 +594,14 @@ Casos que toda PR del backend debería cubrir cuando toque estas áreas:
 
 ## 8. Integración continua, Docker y publicación
 
-El workflow [`backend-ci.yml`](../.github/workflows/backend-ci.yml) se ejecuta en GitHub Actions. La vista general de todos los workflows, las verificaciones obligatorias y las reglas de versionado están en el [README raíz, sección 7](../README.md#7-integración-continua-cicd-y-versionado).
+El workflow [`backend-ci.yml`](../.github/workflows/backend-ci.yml) se ejecuta en GitHub Actions. La vista general de todos los workflows y las verificaciones obligatorias están en el [README raíz, sección 7](../README.md#7-integración-continua-cicd).
 
 ### 8.1 Qué ejecuta
 
 | Job | Cuándo corre | Qué hace |
 |-----|--------------|----------|
-| `Backend: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `backend-api/` y tags `backend-v*` | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test`, contra un MySQL 8.4. |
-| `Backend: Docker build` | Igual que el anterior, si este pasó | Construye la imagen con el `Dockerfile`. En un PR solo la construye (valida que compile); en `main` y en tags la publica en GHCR. |
-| `GitHub Release (Backend)` | Solo tags `backend-vX.Y.Z` | Crea el GitHub Release con notas automáticas, a partir de los PR fusionados desde el tag del backend anterior. |
+| `Backend: Lint & Test` | Todo PR hacia `main`, push a `main` que toque `backend-api/` y ejecución manual | `ruff check .`, `manage.py check`, `makemigrations --check --dry-run` y `manage.py test`, contra un MySQL 8.4. |
+| `Backend: Docker build` | Igual que el anterior, si este pasó | Construye la imagen con el `Dockerfile`. En un PR solo la construye (valida que compile); en `main` la publica en GHCR. |
 
 Detalles del entorno de CI:
 
@@ -613,17 +637,16 @@ docker run --rm -p 8000:8000 --env-file backend-api/.env -v cadeate_media:/app/m
 
 Dentro del contenedor, `localhost` es el propio contenedor: en `.env` usa `DB_HOST=host.docker.internal` para llegar al MySQL de tu computadora (en Linux, agrega `--add-host=host.docker.internal:host-gateway` al comando).
 
-### 8.3 Publicación de versiones
+### 8.3 Publicación de la imagen
 
-Las versiones del backend se publican con un tag `backend-vX.Y.Z` sobre `main` (procedimiento en el [README raíz, sección 7.3](../README.md#73-versionado-y-publicación)). La imagen se publica en `ghcr.io/<propietario>/<repositorio>` (en minúsculas) con estas etiquetas:
+Cada push válido a `main` publica la imagen en `ghcr.io/<propietario>/<repositorio>` (en minúsculas) con estas etiquetas:
 
 | Etiqueta | Cuándo se crea |
 |----------|----------------|
-| `1.2.0` | Al subir el tag `backend-v1.2.0`. |
-| `sha-<corto>` | En cada push a `main` y en cada tag. Identifica el commit exacto. |
-| `latest` | En cada push a `main` y en cada tag. Apunta al último build publicado. |
+| `sha-<corto>` | En cada push a `main`. Identifica el commit exacto. |
+| `latest` | En cada push a `main`. Apunta al último build publicado. |
 
-En un entorno real conviene desplegar una versión fija (`1.2.0`) y no `latest`, para saber siempre qué código corre.
+En un entorno real conviene desplegar una etiqueta `sha-<corto>` fija y no `latest`, para saber siempre qué código corre.
 
 El paquete en GHCR nace **privado**. Si el servidor que lo despliega lo descarga sin autenticarse, hay que hacerlo público desde la configuración del paquete, o autenticar el servidor con un token.
 
