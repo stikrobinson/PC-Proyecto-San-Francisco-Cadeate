@@ -1,4 +1,3 @@
-
 package ec.edu.espol.cadeate.ui.main
 
 import android.content.Context

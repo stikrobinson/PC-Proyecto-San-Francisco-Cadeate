@@ -149,7 +149,10 @@ class ReportesFragment : Fragment(R.layout.fragment_reportes) {
 
         filaTitulo.addView(titulo)
 
-        if (reporte.estadoSincronizacion == "BORRADOR") {
+        if (
+            reporte.estadoSincronizacion == "BORRADOR" ||
+            reporte.estadoSincronizacion == "PENDIENTE_ENVIO"
+        ) {
 
             val btnOpciones = TextView(contexto).apply {
                 text = "⋮"

@@ -11,6 +11,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
@@ -95,7 +96,11 @@ class DetalleIncidenteRemotoFragment :
                 rol in listOf(Rol.CIUDADANO, Rol.COMITE) &&
                         reporte.estado == "Validado"
 
-            visibility = if (puedeCompartir) View.VISIBLE else View.GONE
+            visibility = if (puedeCompartir) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
 
             setOnClickListener {
                 val texto = """
@@ -120,13 +125,53 @@ class DetalleIncidenteRemotoFragment :
             }
         }
 
+        // Eliminar publicación: solamente Comité y reportes validados.
+        view.findViewById<Button>(R.id.btnEliminarIncidente).apply {
+            val puedeEliminar =
+                rol == Rol.COMITE && reporte.estado == "Validado"
+
+            visibility = if (puedeEliminar) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
+
+            setOnClickListener {
+                AlertDialog.Builder(requireContext())
+                    .setTitle("Eliminar publicación")
+                    .setMessage(
+                        "¿Estás seguro de eliminar esta publicación? " +
+                                "Dejará de aparecer en el mapa y esta acción no se puede deshacer."
+                    )
+                    .setNegativeButton("Cancelar", null)
+                    .setPositiveButton("Eliminar") { _, _ ->
+                        operarApi({
+                            repositorio.eliminar(uuid)
+                        }) {
+                            Toast.makeText(
+                                requireContext(),
+                                "Publicación eliminada correctamente",
+                                Toast.LENGTH_SHORT
+                            ).show()
+
+                            parentFragmentManager.popBackStack()
+                        }
+                    }
+                    .show()
+            }
+        }
+
         // Gestionar: solamente Comité.
         view.findViewById<Button>(R.id.btnModerarIncidente).apply {
             val puedeGestionar =
                 rol == Rol.COMITE &&
                         reporte.estado in listOf("Pendiente", "Validado")
 
-            visibility = if (puedeGestionar) View.VISIBLE else View.GONE
+            visibility = if (puedeGestionar) {
+                View.VISIBLE
+            } else {
+                View.GONE
+            }
 
             setOnClickListener {
                 dialogoModeracion(view, reporte, rol, repositorio)
@@ -172,8 +217,6 @@ class DetalleIncidenteRemotoFragment :
             }
         }
     }
-
-
 
     private fun dialogoModeracion(
         view: View,
@@ -270,10 +313,10 @@ class DetalleIncidenteRemotoFragment :
 
                     // No permitir guardar si no se eligió Validar o Rechazar.
                     if (reporte.estado == "Pendiente" && decision == null) {
-                        android.widget.Toast.makeText(
+                        Toast.makeText(
                             requireContext(),
                             "Selecciona Validar o Rechazar",
-                            android.widget.Toast.LENGTH_LONG
+                            Toast.LENGTH_LONG
                         ).show()
 
                         return@setOnClickListener
@@ -305,8 +348,6 @@ class DetalleIncidenteRemotoFragment :
 
         dialogo.show()
     }
-
-
 
     companion object {
         private const val ARG_UUID = "uuid"

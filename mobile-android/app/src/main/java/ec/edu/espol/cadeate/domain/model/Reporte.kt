@@ -1,4 +1,3 @@
-
 package ec.edu.espol.cadeate.domain.model
 
 data class Reporte(

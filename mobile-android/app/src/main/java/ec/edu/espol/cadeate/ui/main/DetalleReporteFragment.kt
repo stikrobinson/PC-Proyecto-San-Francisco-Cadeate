@@ -11,6 +11,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.core.content.ContextCompat
+import android.net.Uri
+import android.widget.ImageView
+import java.io.File
 
 class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
 
@@ -31,7 +34,7 @@ class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
 
         val reporteId = requireArguments().getInt(ARG_REPORTE_ID)
         val usuarioId = (requireActivity() as MainActivity).usuario.id
-
+        val ivFoto = view.findViewById<ImageView>(R.id.ivDetalleFoto)
         val tvTipo = view.findViewById<TextView>(R.id.tvDetalleTipo)
         val tvFecha = view.findViewById<TextView>(R.id.tvDetalleFecha)
         val tvUbicacion = view.findViewById<TextView>(R.id.tvDetalleUbicacion)
@@ -75,6 +78,15 @@ class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
                 } else {
                     "Comuna San Francisco de Cadeate (%.4f, %.4f)".format(reporte.latitud, reporte.longitud)
                 }
+                // Mostrar fotografía guardada localmente
+                val archivoFoto = reporte.fotoLocal?.let(::File)
+
+                if (archivoFoto != null && archivoFoto.isFile) {
+                    ivFoto.setImageURI(Uri.fromFile(archivoFoto))
+                    ivFoto.visibility = View.VISIBLE
+                } else {
+                    ivFoto.visibility = View.GONE
+                }
 
                 flexEtiquetas.removeAllViews()
 
@@ -111,15 +123,40 @@ class DetalleReporteFragment : Fragment(R.layout.fragment_detalle_reporte) {
                 )
 
                 // Etiqueta del estado de envío
+                // Etiqueta del estado de envío
                 val (textoEnvio, colorEnvio, fondoEnvio) =
                     when (reporte.estadoSincronizacion) {
-                        "BORRADOR" -> Triple("Guardado en este celular", R.color.azul_primario, R.color.azul_claro)
-                        "PENDIENTE_ENVIO" -> Triple("Enviando reporte...", R.color.naranja, R.color.naranja_claro)
-                        "SINCRONIZADO" -> Triple("Recibido por la parroquia", R.color.verde, R.color.verde_claro)
-                        "ERROR_ENVIO" -> Triple("No se pudo enviar", R.color.rojo, R.color.rojo_claro)
-                        else -> Triple("Estado desconocido", R.color.texto_secundario, R.color.borde_campo)
+                        "BORRADOR" -> Triple(
+                            "Guardado en este celular",
+                            R.color.azul_primario,
+                            R.color.azul_claro
+                        )
+                        "PENDIENTE_ENVIO" -> Triple(
+                            "Pendiente de envío",
+                            R.color.naranja,
+                            R.color.naranja_claro
+                        )
+                        "ENVIANDO" -> Triple(
+                            "Enviando reporte...",
+                            R.color.naranja,
+                            R.color.naranja_claro
+                        )
+                        "SINCRONIZADO" -> Triple(
+                            "Recibido por la parroquia",
+                            R.color.verde,
+                            R.color.verde_claro
+                        )
+                        "ERROR_ENVIO" -> Triple(
+                            "No se pudo enviar",
+                            R.color.rojo,
+                            R.color.rojo_claro
+                        )
+                        else -> Triple(
+                            "Estado desconocido",
+                            R.color.texto_secundario,
+                            R.color.borde_campo
+                        )
                     }
-
                 agregarEtiqueta(
                     flexEtiquetas,
                     textoEnvio,

@@ -629,7 +629,6 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
         } else {
             val gps = ubicacion ?: return
             val foto = fotoCapturada ?: return
-
             val reporte = Reporte(
                 tipoIncidente = tipo,
                 categoriaId = categoriaId,
@@ -638,11 +637,16 @@ class ReportarFragment : Fragment(R.layout.fragment_reportar) {
                 descripcion = descripcion,
                 fechaRegistro = System.currentTimeMillis(),
                 usuarioId = usuarioId,
-
+                // Datos del ciudadano
+                nombreUsuario = usuario.nombre,
+                telefonoUsuario = usuario.telefono,
+                codigoComuna = usuario.codigoComuna,
+                // Estado y ubicación
                 estadoSincronizacion = "PENDIENTE_ENVIO",
                 latitud = gps.latitude,
                 longitud = gps.longitude,
                 ubicacionTexto = ultimaUbicacionTexto,
+                // Identificación y fotografía
                 uuid = UUID.randomUUID().toString(),
                 fotoLocal = foto.path
             )
