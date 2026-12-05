@@ -136,6 +136,20 @@
                 android:textSize="16sp"
                 android:layout_marginTop="4dp" />
 
+
+            <!-- Fotografía de evidencia -->
+            <ImageView
+                android:id="@+id/ivDetalleFoto"
+                android:layout_width="match_parent"
+                android:layout_height="220dp"
+                android:layout_marginTop="20dp"
+                android:layout_marginBottom="12dp"
+                android:scaleType="centerCrop"
+                android:adjustViewBounds="true"
+                android:contentDescription="Fotografía del incidente"
+                android:visibility="gone" />
+
+
             <!-- Separador -->
             <View
                 android:layout_width="match_parent"

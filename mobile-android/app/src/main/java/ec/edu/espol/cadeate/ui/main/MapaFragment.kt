@@ -22,7 +22,6 @@ import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import ec.edu.espol.cadeate.R
 import ec.edu.espol.cadeate.domain.model.Reporte
-import ec.edu.espol.cadeate.domain.model.Rol
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -53,7 +52,6 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
     private lateinit var btnVerDetalle: Button
 
     private lateinit var viewModel: ReporteViewModel
-    private var reportesLocalesList = emptyList<Reporte>()
     private var reportesComunitariosList = emptyList<Reporte>()
     private var todosLosGeoPoints = emptyList<GeoPoint>()
     private var todosLosReportesConPoint = emptyList<Pair<Reporte, GeoPoint>>()
@@ -128,11 +126,6 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
         viewModel.observarReportesComunitarios()
         viewModel.actualizarPropios()
 
-        viewModel.reportes.observe(viewLifecycleOwner) { locales ->
-            reportesLocalesList = locales
-            actualizarMapa()
-        }
-
         viewModel.reportesComunitarios.observe(viewLifecycleOwner) { comunitarios ->
             reportesComunitariosList = comunitarios
             actualizarMapa()
@@ -140,65 +133,11 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
     }
 
     private fun actualizarMapa() {
-        val usuario = (requireActivity() as? MainActivity)?.usuario ?: return
-
         mapView.overlays.clear()
 
-        val esComiteOAdmin = usuario.rol == Rol.COMITE || usuario.rol == Rol.ADMINISTRADOR
-        val propiosUuids = reportesLocalesList.mapNotNull { it.uuid }.toSet()
-
-        // REGLAS DE VISIBILIDAD:
-        // 1. Los reportes propios del usuario son visibles para él.
-        // 2. Para otros usuarios, SOLO reportes verificados/aprobados ("Validado", "Atendido").
-        // 3. Usuarios Comité/Admin también pueden ver reportes comunitarios pendientes.
-        val comunitariosFiltrados = reportesComunitariosList.filter { reporte ->
-            val esPropio = reporte.usuarioId == usuario.id || (reporte.uuid != null && reporte.uuid in propiosUuids)
-            val esAceptadoOVerificado = reporte.estado.equals("Validado", ignoreCase = true) ||
-                    reporte.estado.equals("Atendido", ignoreCase = true)
-            val esPendienteComite = esComiteOAdmin && reporte.estado.equals("Pendiente", ignoreCase = true)
-
-            esPropio || esAceptadoOVerificado || esPendienteComite
-        }.filter { it.uuid !in propiosUuids }
-
-        var todosLosReportes = reportesLocalesList + comunitariosFiltrados
-
-        // Si no hay reportes en BD/remoto aún, agregamos datos de ejemplo para que el mapa NUNCA esté vacío
-        if (todosLosReportes.isEmpty()) {
-            todosLosReportes = listOf(
-                Reporte(
-                    tipoIncidente = "Inundación",
-                    gravedad = "Alto",
-                    personasVulnerables = true,
-                    descripcion = "Inundación reportada en la zona central de Cadeate.",
-                    fechaRegistro = System.currentTimeMillis(),
-                    estado = "Validado",
-                    usuarioId = usuario.id,
-                    latitud = -1.9312,
-                    longitud = -80.7458
-                ),
-                Reporte(
-                    tipoIncidente = "Deslizamiento",
-                    gravedad = "Medio",
-                    personasVulnerables = false,
-                    descripcion = "Deslizamiento leve en la vía principal.",
-                    fechaRegistro = System.currentTimeMillis() - 3600000,
-                    estado = "Pendiente",
-                    usuarioId = usuario.id,
-                    latitud = -1.9350,
-                    longitud = -80.7500
-                ),
-                Reporte(
-                    tipoIncidente = "Incendio",
-                    gravedad = "Alto",
-                    personasVulnerables = true,
-                    descripcion = "Incendio forestal controlado.",
-                    fechaRegistro = System.currentTimeMillis() - 7200000,
-                    estado = "Atendido",
-                    usuarioId = usuario.id,
-                    latitud = -1.9280,
-                    longitud = -80.7400
-                )
-            )
+        // En el mapa público solo se muestran reportes aprobados por el Comité.
+        val todosLosReportes = reportesComunitariosList.filter { reporte ->
+            reporte.estado.equals("Validado", ignoreCase = true)
         }
 
         val geoPoints = mutableListOf<GeoPoint>()
@@ -237,7 +176,7 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
                 }
                 mapView.overlays.add(marker)
             } else {
-                // OPCIÓN 3: Múltiples reportes en el mismo punto -> Crear marcador agrupado (Cluster)
+                // Múltiples reportes en el mismo punto -> marcador agrupado (Cluster)
                 val marker = Marker(mapView).apply {
                     position = geoPoint
                     title = "${listaReportesGrupo.size} reportes en esta ubicación"
@@ -259,10 +198,14 @@ class MapaFragment : Fragment(R.layout.fragment_mapa) {
         if (reporteSeleccionado != null) {
             val actualizado = todosLosReportes.find {
                 (it.uuid != null && it.uuid == reporteSeleccionado?.uuid) ||
-                (it.id != 0 && it.id == reporteSeleccionado?.id)
+                        (it.id != 0 && it.id == reporteSeleccionado?.id)
             }
             if (actualizado != null) {
                 reporteSeleccionado = actualizado
+            } else {
+                reporteSeleccionado = null
+                layoutInfoPlaceholder.isVisible = true
+                layoutInfoDetalle.isVisible = false
             }
         }
 

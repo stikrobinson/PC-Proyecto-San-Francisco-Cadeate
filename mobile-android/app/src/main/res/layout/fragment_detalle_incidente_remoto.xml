@@ -197,9 +197,22 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:layout_marginBottom="20dp"
+            android:layout_marginBottom="10dp"
             android:text="@string/compartir_incidente"
             android:textAllCaps="false"
+            android:visibility="gone" />
+
+        <!-- ELIMINAR PUBLICACIÓN -->
+        <Button
+            android:id="@+id/btnEliminarIncidente"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="20dp"
+            android:text="Eliminar publicación"
+            android:textAllCaps="false"
+            android:textColor="@android:color/white"
+            android:backgroundTint="#C62828"
             android:visibility="gone" />
 
     </LinearLayout>
